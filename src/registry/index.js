@@ -4,7 +4,7 @@ import BirthdayWish from "../components/BirthdayWish.jsx";
 /**
  * Reusable Template Registry
  * Central repository of all available personalized templates.
- * Aligned with CodeWithAbby Portfolio (names, banners, taglines).
+ * Aligned with CodeWithAbby Portfolio (names, banners, taglines, and order form customization fields).
  */
 
 const registry = new Map();
@@ -20,15 +20,35 @@ registry.set("birthday-wish", {
   component: BirthdayWish,
   defaultData: {
     receiverName: "Priya",
-    senderName: "Rahul",
+    senderName: "Someone Special",
     age: "20",
-    birthdayDate: "28 September"
+    birthdayDate: "28 September",
+    mainCharacterDays: "no breaks. no notes.",
+    topMood: "runner-up: hungry",
+    birthdayLetter: `To my sweetest Priya,
+
+Happiest birthday, my little sunshine! ♡
+
+So, it's your day again, and I hope you know how special this day is, not just because it's your birthday, but because the world got someone as beautiful-hearted as you on this day.
+
+Another year, another chapter of your life, another collection of memories waiting to be made. I wish I could wrap all the happiness, love and little miracles of this world into one gift and give it to you.
+
+May this new chapter be gentle with you. May it bring you peaceful mornings, unexpected reasons to smile, beautiful friendships and dreams that slowly turn into reality.
+
+I hope you laugh a little louder, smile a little brighter, believe in yourself a little more and find happiness even in the smallest things.
+
+Today, I just want you to feel loved, appreciated and celebrated because someone as precious as you deserves nothing less. 🤍`,
+    photo: ""
   },
   supportedFields: [
     { key: "receiverName", label: "Birthday Person's Name", placeholder: "e.g., Priya or Rahul", required: true },
     { key: "senderName", label: "Sender Name (From)", placeholder: "e.g., Someone Special", required: false },
     { key: "age", label: "Age / Number of Candles on Cake", placeholder: "e.g., 20 or 25", required: true },
-    { key: "birthdayDate", label: "Birthday Date", placeholder: "e.g., 28 September", required: false }
+    { key: "birthdayDate", label: "Birthday Date", placeholder: "e.g., 28 September", required: false },
+    { key: "mainCharacterDays", label: "Wrapped Stat: 'Days you were the main character' Note", placeholder: "e.g., no breaks. no notes.", required: false },
+    { key: "topMood", label: "Wrapped Stat: 'Top mood this year' Note", placeholder: "e.g., runner-up: hungry", required: false },
+    { key: "birthdayLetter", label: "Heartfelt Birthday Letter", type: "textarea", placeholder: "Write your heartfelt birthday letter here...", required: false },
+    { key: "photo", label: "Birthday Star's Photo", type: "image", placeholder: "Upload birthday star's photo", required: false }
   ]
 });
 
@@ -44,12 +64,16 @@ registry.set("the-sorry-bear", {
   defaultData: {
     receiverName: "Priya",
     senderName: "Rahul",
-    apologyMessage: "Thank you, is buddhu bhaalu ko maaf karne ke liye. Tum ho toh har baarish ke baad dhoop aati hai. Ab ek jhappi pakki?"
+    apologyMessage: "Thank you, is buddhu bhaalu ko maaf karne ke liye. Tum ho toh har baarish ke baad dhoop aati hai. Ab ek jhappi pakki? 🐻",
+    reconciliationNote: "Ab ek jhappi pakki? 🐻",
+    photo: ""
   },
   supportedFields: [
     { key: "receiverName", label: "Receiver's Name", placeholder: "e.g. Priya", required: true },
     { key: "senderName", label: "Sender's Name (Me)", placeholder: "e.g. Rahul", required: true },
-    { key: "apologyMessage", label: "Finale Apology Letter", type: "textarea", placeholder: "Custom apology message...", required: false }
+    { key: "apologyMessage", label: "Finale Apology Letter", type: "textarea", placeholder: "Custom apology message...", required: false },
+    { key: "reconciliationNote", label: "Reconciliation Note / P.S.", placeholder: "e.g., Ab ek jhappi pakki?", required: false },
+    { key: "photo", label: "Memory Photo", type: "image", placeholder: "Upload cute memory photo", required: false }
   ]
 });
 
@@ -69,7 +93,9 @@ registry.set("birthday-premiere", {
     directorName: "Me",
     showTitle: "Saal Ka Sabse Bada Show",
     awardTitle: "Best Human of the Year",
-    scriptMessage: "Har saal ye film thodi aur achhi ho jaati hai, aur iska poora credit lead actor ko jaata hai. Tumhari hansi is film ka background score hai, tumhare nakhre iska comedy track, aur tumhara dil iska climax."
+    premiereDate: "28 September",
+    scriptMessage: "Har saal ye film thodi aur achhi ho jaati hai, aur iska poora credit lead actor ko jaata hai. Tumhari hansi is film ka background score hai, tumhare nakhre iska comedy track, aur tumhara dil iska climax.",
+    photo: ""
   },
   supportedFields: [
     { key: "receiverName", label: "Recipient Name (Database)", placeholder: "e.g. Aastha", required: true },
@@ -78,7 +104,9 @@ registry.set("birthday-premiere", {
     { key: "directorName", label: "Directed by / Sender Name", placeholder: "e.g. Abbas or Rahul", required: true },
     { key: "showTitle", label: "Show / Movie Title", placeholder: "e.g. Saal Ka Sabse Bada Show", required: false },
     { key: "awardTitle", label: "Award Trophy Title", placeholder: "e.g. Best Human of the Year", required: false },
-    { key: "scriptMessage", label: "Director's Note Script", type: "textarea", placeholder: "Custom message from director...", required: false }
+    { key: "premiereDate", label: "Premiere / Birthday Date", placeholder: "e.g. 28 September", required: false },
+    { key: "scriptMessage", label: "Director's Note Script", type: "textarea", placeholder: "Custom message from director...", required: false },
+    { key: "photo", label: "Movie Premiere Poster Photo", type: "image", placeholder: "Upload star poster photo", required: false }
   ]
 });
 
@@ -99,7 +127,8 @@ registry.set("cute-birthday", {
     loveLetter: "Today marks another year of your incredible existence, and I couldn't be more grateful to celebrate it with you. You bring so much joy, laughter, and love into this world.",
     wishesCard1: "May all your dreams take flight this year! 🌟",
     wishesCard2: "Keep shining and spreading your beautiful smile! ✨",
-    wishesCard3: "Forever cheering for you in everything you do! 💕"
+    wishesCard3: "Forever cheering for you in everything you do! 💕",
+    photo: ""
   },
   supportedFields: [
     { key: "receiverName", label: "Recipient Name (Database)", placeholder: "e.g. Simran", required: true },
@@ -109,7 +138,8 @@ registry.set("cute-birthday", {
     { key: "loveLetter", label: "Birthday Love Letter", type: "textarea", placeholder: "Your heartfelt letter...", required: false },
     { key: "wishesCard1", label: "Flip Card 1 Surprise Message", placeholder: "e.g. May all your dreams come true!", required: false },
     { key: "wishesCard2", label: "Flip Card 2 Surprise Message", placeholder: "e.g. Keep smiling always!", required: false },
-    { key: "wishesCard3", label: "Flip Card 3 Surprise Message", placeholder: "e.g. Forever with you!", required: false }
+    { key: "wishesCard3", label: "Flip Card 3 Surprise Message", placeholder: "e.g. Forever with you!", required: false },
+    { key: "photo", label: "Birthday Person's Photo", type: "image", placeholder: "Upload birthday photo", required: false }
   ]
 });
 
@@ -126,25 +156,29 @@ registry.set("cute-website-v2", {
     receiverName: "My Love",
     senderName: "Abby",
     secretPassword: "love",
+    passwordHint: "What I feel for you",
     recipientGreeting: "Hi my favourite person,",
     loveLetterText: "I built this tiny little corner of the internet just for you. Press play on the song below — it's the one that always makes me think of you — and let it follow you around while you explore.",
     stickyNote1: "You are my favourite hello and my hardest goodbye.",
     stickyNote2: "Your smile fixes days you didn't even break.",
     stickyNote3: "I'd choose you. Every time. In every version of this.",
     stickyNote4: "Thank you for being exactly, wonderfully you.",
-    stickyNote5: "P.S. the song is still playing. So is my heart."
+    stickyNote5: "P.S. the song is still playing. So is my heart.",
+    photo: ""
   },
   supportedFields: [
     { key: "receiverName", label: "Recipient Name (Database)", placeholder: "e.g. My Love", required: true },
     { key: "senderName", label: "Sender Name (Database)", placeholder: "e.g. Abbas", required: false },
     { key: "secretPassword", label: "Secret Unlock Password", placeholder: "e.g. love", required: true },
+    { key: "passwordHint", label: "Password Hint", placeholder: "e.g. What I feel for you", required: false },
     { key: "recipientGreeting", label: "Greeting Heading", placeholder: "e.g. Hi my favourite person,", required: false },
     { key: "loveLetterText", label: "Secret Vault Love Letter", type: "textarea", placeholder: "Love letter message...", required: false },
     { key: "stickyNote1", label: "Sticky Note 1", placeholder: "Message 1", required: false },
     { key: "stickyNote2", label: "Sticky Note 2", placeholder: "Message 2", required: false },
     { key: "stickyNote3", label: "Sticky Note 3", placeholder: "Message 3", required: false },
     { key: "stickyNote4", label: "Sticky Note 4", placeholder: "Message 4", required: false },
-    { key: "stickyNote5", label: "Sticky Note 5", placeholder: "Message 5", required: false }
+    { key: "stickyNote5", label: "Sticky Note 5", placeholder: "Message 5", required: false },
+    { key: "photo", label: "Vault Surprise Photo", type: "image", placeholder: "Upload sweet memory photo", required: false }
   ]
 });
 
@@ -157,10 +191,27 @@ registry.set("cute-apology", {
   category: "Romantic / Apology",
   isActive: true,
   component: CuteApologyApp,
-  defaultData: defaultTemplateData,
+  defaultData: {
+    receiverName: "Saibun",
+    senderName: "Gugu",
+    coverDescription: "I know I upset you, and a sorry over text felt too small. So I made you this tiny website instead, to steal at least one smile from you 🤍",
+    letterGreeting: "To my Saibun,",
+    letterBody: "I hate it when we fight, and I hate it more when it's my fault. You matter more to me than being right ever will. I'm sorry, truly. 🤍",
+    thankYouBody: "If you smiled even once while going through this, it was all worth it. Now come here, I owe you a hug. 🤍",
+    photo: "",
+    photo2: "",
+    photo3: ""
+  },
   supportedFields: [
     { key: "receiverName", label: "Receiver's Name", placeholder: "e.g., Saibun or Priya", required: true },
-    { key: "senderName", label: "Sender's Name", placeholder: "e.g., Gugu or Rahul", required: true }
+    { key: "senderName", label: "Sender's Name", placeholder: "e.g., Gugu or Rahul", required: true },
+    { key: "coverDescription", label: "Intro Screen Note", type: "textarea", placeholder: "Intro description note...", required: false },
+    { key: "letterGreeting", label: "Letter Greeting", placeholder: "e.g. To my Saibun,", required: false },
+    { key: "letterBody", label: "Heartfelt Apology Letter", type: "textarea", placeholder: "Write your heartfelt apology letter...", required: false },
+    { key: "thankYouBody", label: "Finale Hug Note", type: "textarea", placeholder: "Final message on the thank you page...", required: false },
+    { key: "photo", label: "Memory Photo 1", type: "image", placeholder: "Upload photo 1", required: false },
+    { key: "photo2", label: "Memory Photo 2 (Optional)", type: "image", placeholder: "Upload photo 2", required: false },
+    { key: "photo3", label: "Memory Photo 3 (Optional)", type: "image", placeholder: "Upload photo 3", required: false }
   ]
 });
 

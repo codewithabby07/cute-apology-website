@@ -179,6 +179,23 @@ export const platformApi = {
     return { session, user: session.user };
   },
 
+  async quickDevLogin() {
+    const session = {
+      user: {
+        id: "admin-dev-user",
+        email: "codewithabby@cutiepage.com",
+        role: "admin",
+        app_metadata: { provider: "quick-dev" }
+      },
+      access_token: "admin_quick_dev_token_" + Date.now(),
+      expires_at: Math.floor(Date.now() / 1000) + 3600 * 24 * 7
+    };
+    try {
+      localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(session));
+    } catch (e) {}
+    return { session, user: session.user };
+  },
+
   async signOut() {
     if (isConfigured && supabase) {
       await supabase.auth.signOut();

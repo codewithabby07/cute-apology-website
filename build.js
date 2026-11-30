@@ -61,6 +61,13 @@ copyDir(path.join(__dirname, 'assets'), path.join(distDir, 'assets'));
 copyDir(path.join(__dirname, 'birthday-wish-template'), path.join(distDir, 'birthday-wish-template'));
 copyDir(path.join(__dirname, 'template-covers'), path.join(distDir, 'template-covers'));
 
+const vercelStaticDir = path.join(__dirname, '.vercel', 'output', 'static');
+if (fs.existsSync(vercelStaticDir)) {
+  copyDir(path.join(__dirname, 'template-covers'), path.join(vercelStaticDir, 'template-covers'));
+  copyDir(path.join(__dirname, 'birthday-wish-template'), path.join(vercelStaticDir, 'birthday-wish-template'));
+  copyFile(path.join(__dirname, 'bundle.js'), path.join(vercelStaticDir, 'bundle.js'));
+}
+
 // Build root bundle.js and dist/bundle.js
 Promise.all([
   esbuild.build({

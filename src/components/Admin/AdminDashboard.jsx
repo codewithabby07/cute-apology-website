@@ -25,8 +25,137 @@ import {
   AlertCircle,
   ChevronDown,
   QrCode,
-  Share2
+  Share2,
+  Upload,
+  Image as ImageIcon,
+  X
 } from "lucide-react";
+
+/**
+ * Client-side high performance image compressor & Base64 encoder
+ * Keeps images lightweight (~50KB) while maintaining crisp resolution.
+ */
+function resizeImageToBase64(file, maxWidth = 800, maxHeight = 800, quality = 0.8) {
+  return new Promise((resolve, reject) => {
+    if (!file) return resolve("");
+    const reader = new FileReader();
+    reader.onload = (readerEvent) => {
+      const img = new window.Image();
+      img.onload = () => {
+        let width = img.width;
+        let height = img.height;
+
+        if (width > height) {
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+        } else {
+          if (height > maxHeight) {
+            width = Math.round((width * maxHeight) / height);
+            height = maxHeight;
+          }
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        resolve(dataUrl);
+      };
+      img.onerror = () => reject(new Error("Failed to load image file."));
+      img.src = readerEvent.target.result;
+    };
+    reader.onerror = () => reject(new Error("Failed to read image file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function ImageUploadField({ label, value, onChange, required }) {
+  const [isProcessing, setIsProcessing] = useState(false);
+  const fileInputRef = useRef(null);
+
+  const handleFileChange = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    setIsProcessing(true);
+    try {
+      const base64 = await resizeImageToBase64(file);
+      onChange(base64);
+    } catch (err) {
+      console.error("Error processing image:", err);
+      alert("Could not process image. Please try another file.");
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-1.5">
+        <label className="block text-xs font-semibold text-gray-700">
+          {label} {required && <span className="text-red-500">*</span>}
+        </label>
+        {value && (
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            className="text-[11px] text-red-600 hover:text-red-700 flex items-center gap-1 font-medium cursor-pointer"
+          >
+            <X className="w-3 h-3" /> Remove Photo
+          </button>
+        )}
+      </div>
+
+      {value ? (
+        <div className="flex items-center gap-3 p-3 bg-white rounded-2xl border border-gray-200 shadow-2xs">
+          <div className="w-16 h-16 rounded-xl overflow-hidden border border-gray-200 bg-gray-50 shrink-0">
+            <img src={value} alt="Preview" className="w-full h-full object-cover" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-semibold text-gray-800 truncate">Photo Attached & Ready ✨</p>
+            <p className="text-[11px] text-gray-500">Auto-compressed for fast website loading</p>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current && fileInputRef.current.click()}
+              className="mt-1 text-xs text-[#d84b5a] hover:underline font-semibold cursor-pointer block"
+            >
+              Replace Photo
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div
+          onClick={() => fileInputRef.current && fileInputRef.current.click()}
+          className="cursor-pointer border-2 border-dashed border-gray-300 hover:border-[#EE95BB] hover:bg-[#fff9f9] rounded-2xl p-4 text-center transition group"
+        >
+          <div className="w-10 h-10 mx-auto mb-2 rounded-xl bg-gray-100 group-hover:bg-red-50 text-gray-400 group-hover:text-[#d84b5a] flex items-center justify-center transition">
+            {isProcessing ? (
+              <span className="w-4 h-4 border-2 border-gray-300 border-t-[#d84b5a] rounded-full animate-spin"></span>
+            ) : (
+              <Upload className="w-5 h-5" />
+            )}
+          </div>
+          <p className="text-xs font-semibold text-gray-700">
+            {isProcessing ? "Optimizing photo..." : "Click or drag photo here to upload"}
+          </p>
+          <p className="text-[10px] text-gray-400 mt-0.5">JPG, PNG, WebP (Auto-optimized for website)</p>
+        </div>
+      )}
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+    </div>
+  );
+}
 
 export default function AdminDashboard({ session, onLogout }) {
   const [links, setLinks] = useState([]);
@@ -722,6 +851,7 @@ export default function AdminDashboard({ session, onLogout }) {
                       return (
                         <div
                           key={tpl.id}
+                          data-template-id={tpl.id}
                           onClick={() => setSelectedTemplate(tpl.id)}
                           className={`cursor-pointer rounded-2xl border p-2.5 transition flex flex-col justify-between ${
                             isSelected
@@ -761,27 +891,40 @@ export default function AdminDashboard({ session, onLogout }) {
 
                   {activeTemplateObj?.supportedFields?.map((field) => (
                     <div key={field.key}>
-                      <label className="block text-xs font-semibold text-gray-700 mb-1">
-                        {field.label} {field.required && <span className="text-red-500">*</span>}
-                      </label>
-
-                      {field.type === "textarea" ? (
-                        <textarea
-                          rows={3}
+                      {field.type === "image" ? (
+                        <ImageUploadField
+                          label={field.label}
                           value={dynamicFormData[field.key] || ""}
-                          onChange={(e) => handleDynamicFieldChange(field.key, e.target.value)}
-                          placeholder={field.placeholder}
-                          className="w-full px-3.5 py-2 text-xs sm:text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB] resize-none"
-                        />
-                      ) : (
-                        <input
-                          type="text"
+                          onChange={(val) => handleDynamicFieldChange(field.key, val)}
                           required={field.required}
-                          value={dynamicFormData[field.key] || ""}
-                          onChange={(e) => handleDynamicFieldChange(field.key, e.target.value)}
-                          placeholder={field.placeholder}
-                          className="w-full px-3.5 py-2 text-xs sm:text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
                         />
+                      ) : field.type === "textarea" ? (
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-700 mb-1">
+                            {field.label} {field.required && <span className="text-red-500">*</span>}
+                          </label>
+                          <textarea
+                            rows={4}
+                            value={dynamicFormData[field.key] || ""}
+                            onChange={(e) => handleDynamicFieldChange(field.key, e.target.value)}
+                            placeholder={field.placeholder}
+                            className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB] resize-y"
+                          />
+                        </div>
+                      ) : (
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-700 mb-1">
+                            {field.label} {field.required && <span className="text-red-500">*</span>}
+                          </label>
+                          <input
+                            type="text"
+                            required={field.required}
+                            value={dynamicFormData[field.key] || ""}
+                            onChange={(e) => handleDynamicFieldChange(field.key, e.target.value)}
+                            placeholder={field.placeholder}
+                            className="w-full px-3.5 py-2 text-xs sm:text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
+                          />
+                        </div>
                       )}
                     </div>
                   ))}
@@ -1049,27 +1192,45 @@ export default function AdminDashboard({ session, onLogout }) {
                 if (f.key === "receiverName" || f.key === "senderName") return null;
                 return (
                   <div key={f.key}>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">
-                      {f.label}
-                    </label>
-                    {f.type === "textarea" ? (
-                      <textarea
-                        rows={3}
+                    {f.type === "image" ? (
+                      <ImageUploadField
+                        label={f.label}
                         value={editFormData[f.key] || ""}
-                        onChange={(e) =>
-                          setEditFormData((p) => ({ ...p, [f.key]: e.target.value }))
+                        onChange={(val) =>
+                          setEditFormData((p) => ({ ...p, [f.key]: val }))
                         }
-                        className="w-full px-3.5 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB] resize-none"
+                        required={f.required}
                       />
+                    ) : f.type === "textarea" ? (
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-700 mb-1">
+                          {f.label}
+                        </label>
+                        <textarea
+                          rows={4}
+                          value={editFormData[f.key] || ""}
+                          onChange={(e) =>
+                            setEditFormData((p) => ({ ...p, [f.key]: e.target.value }))
+                          }
+                          placeholder={f.placeholder}
+                          className="w-full px-3.5 py-2.5 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB] resize-y"
+                        />
+                      </div>
                     ) : (
-                      <input
-                        type="text"
-                        value={editFormData[f.key] || ""}
-                        onChange={(e) =>
-                          setEditFormData((p) => ({ ...p, [f.key]: e.target.value }))
-                        }
-                        className="w-full px-3.5 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
-                      />
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-700 mb-1">
+                          {f.label}
+                        </label>
+                        <input
+                          type="text"
+                          value={editFormData[f.key] || ""}
+                          onChange={(e) =>
+                            setEditFormData((p) => ({ ...p, [f.key]: e.target.value }))
+                          }
+                          placeholder={f.placeholder}
+                          className="w-full px-3.5 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
+                        />
+                      </div>
                     )}
                   </div>
                 );

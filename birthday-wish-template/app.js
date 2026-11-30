@@ -1267,6 +1267,31 @@ Today, I just want you to feel loved, appreciated and celebrated because someone
   applyCustomLetter();
   applyCustomPhoto();
 
+  function reapplyPersonalization(payload) {
+    if (!payload) return;
+    if (payload.receiverName || payload.name) config.receiverName = String(payload.receiverName || payload.name).trim();
+    if (payload.senderName || payload.from) config.senderName = String(payload.senderName || payload.from).trim();
+    if (payload.age) config.age = payload.age;
+    if (payload.birthdayDate || payload.date) config.birthdayDate = payload.birthdayDate || payload.date;
+    if (payload.stat1Sub || payload.mainCharacterDays) config.stat1Sub = payload.stat1Sub || payload.mainCharacterDays;
+    if (payload.stat2Sub || payload.topMood) config.stat2Sub = payload.stat2Sub || payload.topMood;
+    if (payload.letter || payload.birthdayLetter) config.letter = payload.letter || payload.birthdayLetter;
+    if (payload.photo || payload.photoUrl) config.photo = payload.photo || payload.photoUrl;
+
+    applyBirthdayDate();
+    applyPersonalizedName();
+    applyAgeAndCandles();
+    applyWrappedStats();
+    applyCustomLetter();
+    applyCustomPhoto();
+  }
+
+  window.addEventListener('message', function (event) {
+    if (event.data && event.data.type === 'AGY_INIT_DATA' && event.data.payload) {
+      reapplyPersonalization(event.data.payload);
+    }
+  });
+
   // Initialize all interactive modules
   initLockScreen();
   initLightsScreen();

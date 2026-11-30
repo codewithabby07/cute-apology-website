@@ -88,7 +88,7 @@ export default function AdminLogin({ onLoginSuccess }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full mt-2 py-3 px-4 rounded-xl bg-[#d84b5a] hover:bg-[#c33d4b] text-white text-sm font-semibold tracking-wide flex items-center justify-center gap-2 shadow-md transition disabled:opacity-60"
+            className="w-full mt-2 py-3 px-4 rounded-xl bg-[#d84b5a] hover:bg-[#c33d4b] text-white text-sm font-semibold tracking-wide flex items-center justify-center gap-2 shadow-md transition disabled:opacity-60 cursor-pointer"
           >
             {loading ? (
               <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
@@ -100,7 +100,30 @@ export default function AdminLogin({ onLoginSuccess }) {
           </button>
         </form>
 
-        <div className="mt-6 text-center">
+        {/* 1-Click Direct Passwordless Login (For Development & Testing) */}
+        <div className="mt-5 pt-5 border-t border-gray-100 text-center">
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                const res = await platformApi.quickDevLogin();
+                if (onLoginSuccess) {
+                  onLoginSuccess(res.session || res);
+                }
+              } catch (e) {
+                console.error("Quick login error:", e);
+              }
+            }}
+            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs sm:text-sm font-semibold tracking-wide flex items-center justify-center gap-2 shadow-sm transition cursor-pointer"
+          >
+            ⚡ 1-Click Direct Login (Bina Password Ke)
+          </button>
+          <p className="text-[11px] text-gray-400 mt-1.5">
+            Local testing mode — bina password dale seedhe admin dashboard kholein
+          </p>
+        </div>
+
+        <div className="mt-5 text-center">
           <a
             href="/"
             className="text-xs text-gray-400 hover:text-gray-700 transition"

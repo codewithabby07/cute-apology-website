@@ -63,13 +63,13 @@ export function getNamesFromURL() {
   }
 }
 
-export function transformConfig(e = defaultTemplateData, customNames) {
+export function transformConfig(e = defaultTemplateData, customNames, customData = {}) {
   const names = customNames || (typeof window !== "undefined" ? getNamesFromURL() : { from: "Gugu", to: "Saibun" });
-  const from = (names.from || "Gugu").trim();
-  const to = (names.to || "Saibun").trim();
+  const from = (customData.senderName || customData.sender_name || names.from || "Gugu").trim();
+  const to = (customData.receiverName || customData.receiver_name || names.to || "Saibun").trim();
 
   const recipientDisplay = to.toUpperCase();
-  const greetingDisplay = `To my ${to},`;
+  const greetingDisplay = customData.letterGreeting || `To my ${to},`;
   const toLabelDisplay = `My ${to}`;
   const fromLabelDisplay = `Your ${from}`;
   const signatureDisplay = `Yours always, ${from} 🐾`;
@@ -82,20 +82,20 @@ export function transformConfig(e = defaultTemplateData, customNames) {
       tagline: e.coverTagline || "I'm so",
       headline: e.coverHeadline || "so so so",
       subheadline: e.coverSubheadline || "SORRY",
-      description: e.coverDescription || "I know I upset you, and a sorry over text felt too small. So I made you this tiny website instead, to steal at least one smile from you 🤍",
-      imageUrl: e.coverImageUrl || "./assets/intro.gif",
+      description: customData.coverDescription || e.coverDescription || "I know I upset you, and a sorry over text felt too small. So I made you this tiny website instead, to steal at least one smile from you 🤍",
+      imageUrl: customData.coverImageUrl || e.coverImageUrl || "./assets/intro.gif",
       nextLabel: e.coverNextLabel || "Come in ✨"
     },
     game: {
-      heading: e.gameHeading || "One heart is missing, place it 💌"
+      heading: customData.gameHeading || e.gameHeading || "One heart is missing, place it 💌"
     },
     letter: {
       smallHeader: e.letterSmallHeader || "A NOTE",
-      title: e.letterTitle || "Just For You 🎀",
+      title: customData.letterTitle || e.letterTitle || "Just For You 🎀",
       greeting: greetingDisplay,
-      body: e.letterBody || "I hate it when we fight, and I hate it more when it's my fault. You matter more to me than being right ever will. I'm sorry, truly. 🤍",
+      body: customData.letterBody || customData.customMessage || e.letterBody || "I hate it when we fight, and I hate it more when it's my fault. You matter more to me than being right ever will. I'm sorry, truly. 🤍",
       signature: signatureDisplay,
-      imageUrl: e.letterImageUrl || "./assets/letter.png"
+      imageUrl: customData.letterImageUrl || e.letterImageUrl || "./assets/letter.png"
     },
     gallery: {
       title: e.galleryTitle || "Little Surprises",
@@ -104,16 +104,16 @@ export function transformConfig(e = defaultTemplateData, customNames) {
       signature: gallerySigDisplay,
       photos: [
         {
-          url: e.galleryPhotoOneUrl || "./assets/pic1.jpg",
-          caption: e.galleryPhotoOneCaption || "flowers, because you deserve them 🌸"
+          url: customData.photo || customData.galleryPhotoOneUrl || e.galleryPhotoOneUrl || "./assets/pic1.jpg",
+          caption: customData.galleryPhotoOneCaption || e.galleryPhotoOneCaption || "flowers, because you deserve them 🌸"
         },
         {
-          url: e.galleryPhotoTwoUrl || "./assets/pic2.gif",
-          caption: e.galleryPhotoTwoCaption || "a card straight from my heart 💌"
+          url: customData.photo2 || customData.galleryPhotoTwoUrl || e.galleryPhotoTwoUrl || "./assets/pic2.gif",
+          caption: customData.galleryPhotoTwoCaption || e.galleryPhotoTwoCaption || "a card straight from my heart 💌"
         },
         {
-          url: e.galleryPhotoThreeUrl || "./assets/pic3.jpg",
-          caption: e.galleryPhotoThreeCaption || "and this one is just us 🥹"
+          url: customData.photo3 || customData.galleryPhotoThreeUrl || e.galleryPhotoThreeUrl || "./assets/pic3.jpg",
+          caption: customData.galleryPhotoThreeCaption || e.galleryPhotoThreeCaption || "and this one is just us 🥹"
         }
       ]
     },
@@ -138,10 +138,10 @@ export function transformConfig(e = defaultTemplateData, customNames) {
       ]
     },
     thankYou: {
-      title: e.thankYouTitle || "I Love You",
+      title: customData.thankYouTitle || e.thankYouTitle || "I Love You",
       subtitle: e.thankYouSubtitle || "more than anything 🫂",
-      body: e.thankYouBody || "If you smiled even once while going through this, it was all worth it. Now come here, I owe you a hug. 🤍",
-      imageUrl: e.thankYouImageUrl || "./assets/thankyou.gif",
+      body: customData.thankYouBody || e.thankYouBody || "If you smiled even once while going through this, it was all worth it. Now come here, I owe you a hug. 🤍",
+      imageUrl: customData.thankYouImageUrl || e.thankYouImageUrl || "./assets/thankyou.gif",
       footerLine: e.thankYouFooterLine || "made with 🤍, hugs, and a lot of missing you 🎀"
     }
   };
@@ -1496,7 +1496,7 @@ function CuteApologyFlow() {
   );
 }
 
-export default function CuteApologyApp({ config, senderName, receiverName }) {
+export default function CuteApologyApp({ config, senderName, receiverName, customData }) {
   const [names, setNames] = useState(() => {
     if (senderName || receiverName) {
       return { from: senderName || "Gugu", to: receiverName || "Saibun" };
@@ -1517,8 +1517,8 @@ export default function CuteApologyApp({ config, senderName, receiverName }) {
   }, [senderName, receiverName]);
 
   const mergedConfig = useMemo(() => {
-    return transformConfig(config || defaultTemplateData, names);
-  }, [config, names]);
+    return transformConfig(config || defaultTemplateData, names, customData || {});
+  }, [config, names, customData]);
 
   return (
     <div className="cute-apology-root">
