@@ -216,6 +216,77 @@ registry.set("cute-apology", {
   ]
 });
 
+// 7. 3D Birthday Scrapbook & Album
+registry.set("birthday-scrapbook", {
+  id: "birthday-scrapbook",
+  name: "3D Birthday Scrapbook & Album",
+  tagline: "Cinematic curtain reveal, floating memory cards, interactive 3D sketchbook album, and iMessage finale.",
+  thumbnailUrl: templateThumbnails["birthday-scrapbook"] || "/template-covers/birthday-scrapbook.png",
+  liveUrl: "https://happy-birthday-template-alpha.vercel.app",
+  category: "Birthday & Celebrations",
+  isActive: true,
+  defaultData: {
+    receiverName: "Sweety",
+    senderName: "Abby",
+    age: "22",
+    finaleMessage: "Happppyeee birthday Sweety ❤️\nik last bday pr ek problem hogyi thi isliye ye wala bilkul special banana chahta hu,\ni hope ye dekh ke apke chotu se face pe ek badi si smile to aai hogi,\nnahi bhi aai to kal 11 baje se or surprises milna start ho jayengeee,\nAfterall m hito hu jiski responsibility h wo smile maintain krna 😭\nHappppyeee birthday Sweety 🫂",
+    card1Caption: "Cutie 🥹",
+    card2Caption: "Baddie 😎",
+    card3Caption: "Pretty ✨",
+    card4Caption: "My Love 🤍",
+    card5Caption: "Sunshine ☀️",
+    card6Caption: "Angel 🪽",
+    card7Caption: "Beautiful 🌸",
+    card8Caption: "Dream Girl 💫",
+    card9Caption: "Queen 👑",
+    card10Caption: "Always You 🫶",
+    photo1: "",
+    photo2: "",
+    photo3: "",
+    photo4: "",
+    photo5: "",
+    photo6: "",
+    photo7: "",
+    photo8: "",
+    photo9: "",
+    photo10: "",
+    photo11: "",
+    photo12: "",
+    photo13: "",
+    photo14: ""
+  },
+  supportedFields: [
+    { key: "receiverName", label: "Birthday Person's Name", placeholder: "e.g., Sweety or Priya", required: true },
+    { key: "senderName", label: "Sender Name (From)", placeholder: "e.g., Abby or Rahul", required: false },
+    { key: "age", label: "Age Turning (Curtain Counter)", placeholder: "e.g., 22", required: false },
+    { key: "finaleMessage", label: "iMessage Finale Chat Lines (One bubble per line)", type: "textarea", placeholder: "Write your finale chat messages (each line = 1 bubble)...", required: false },
+    { key: "card1Caption", label: "Floating Card 1 Caption", placeholder: "Cutie 🥹", required: false },
+    { key: "card2Caption", label: "Floating Card 2 Caption", placeholder: "Baddie 😎", required: false },
+    { key: "card3Caption", label: "Floating Card 3 Caption", placeholder: "Pretty ✨", required: false },
+    { key: "card4Caption", label: "Floating Card 4 Caption", placeholder: "My Love 🤍", required: false },
+    { key: "card5Caption", label: "Floating Card 5 Caption", placeholder: "Sunshine ☀️", required: false },
+    { key: "card6Caption", label: "Floating Card 6 Caption", placeholder: "Angel 🪽", required: false },
+    { key: "card7Caption", label: "Floating Card 7 Caption", placeholder: "Beautiful 🌸", required: false },
+    { key: "card8Caption", label: "Floating Card 8 Caption", placeholder: "Dream Girl 💫", required: false },
+    { key: "card9Caption", label: "Floating Card 9 Caption", placeholder: "Queen 👑", required: false },
+    { key: "card10Caption", label: "Floating Card 10 Caption", placeholder: "Always You 🫶", required: false },
+    { key: "photo1", label: "Photo 1 (Main Hero & VIP Card)", type: "image", placeholder: "Upload Photo 1", required: false },
+    { key: "photo2", label: "Photo 2 (Curtain & Gallery)", type: "image", placeholder: "Upload Photo 2", required: false },
+    { key: "photo3", label: "Photo 3 (Card 1 & Scrapbook)", type: "image", placeholder: "Upload Photo 3", required: false },
+    { key: "photo4", label: "Photo 4 (Card 2 & Finale Avatar)", type: "image", placeholder: "Upload Photo 4", required: false },
+    { key: "photo5", label: "Photo 5 (Card 3 & Scrapbook)", type: "image", placeholder: "Upload Photo 5", required: false },
+    { key: "photo6", label: "Photo 6 (Card 4 & Scrapbook)", type: "image", placeholder: "Upload Photo 6", required: false },
+    { key: "photo7", label: "Photo 7 (Card 5 & Gallery)", type: "image", placeholder: "Upload Photo 7", required: false },
+    { key: "photo8", label: "Photo 8 (Card 6 & Scrapbook)", type: "image", placeholder: "Upload Photo 8", required: false },
+    { key: "photo9", label: "Photo 9 (Card 7 & Scrapbook)", type: "image", placeholder: "Upload Photo 9", required: false },
+    { key: "photo10", label: "Photo 10 (Card 8 & Scrapbook)", type: "image", placeholder: "Upload Photo 10", required: false },
+    { key: "photo11", label: "Photo 11 (Card 9 & Scrapbook)", type: "image", placeholder: "Upload Photo 11", required: false },
+    { key: "photo12", label: "Photo 12 (Card 10 & Gallery)", type: "image", placeholder: "Upload Photo 12", required: false },
+    { key: "photo13", label: "Photo 13 (Heart Collage Center)", type: "image", placeholder: "Upload Photo 13", required: false },
+    { key: "photo14", label: "Photo 14 (Curtain Reveal Background)", type: "image", placeholder: "Upload Photo 14", required: false }
+  ]
+});
+
 /**
  * Retrieve a registered template by ID.
  */

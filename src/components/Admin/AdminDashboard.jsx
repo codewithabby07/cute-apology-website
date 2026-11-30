@@ -41,7 +41,13 @@ import {
   BellRing,
   Smartphone,
   Volume2,
-  VolumeX
+  VolumeX,
+  Mic,
+  Music,
+  ChevronUp,
+  Play,
+  Pause,
+  Globe2
 } from "lucide-react";
 
 /**
@@ -170,6 +176,93 @@ function ImageUploadField({ label, value, onChange, required }) {
   );
 }
 
+/**
+ * Audio / Voice Note Upload Field (Option 1)
+ */
+function AudioUploadField({ label, value, onChange, required = false }) {
+  const fileInputRef = useRef(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  const handleFileChange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    setIsProcessing(true);
+    const reader = new FileReader();
+    reader.onload = () => {
+      onChange(reader.result);
+      setIsProcessing(false);
+    };
+    reader.onerror = () => {
+      alert("Could not read audio file.");
+      setIsProcessing(false);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-1.5">
+        <label className="block text-xs font-semibold text-gray-700 flex items-center gap-1.5">
+          <Mic className="w-3.5 h-3.5 text-[#d84b5a]" />
+          {label} {required && <span className="text-red-500">*</span>}
+        </label>
+        {value && (
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            className="text-[11px] text-red-600 hover:text-red-700 flex items-center gap-1 font-medium cursor-pointer"
+          >
+            <X className="w-3 h-3" /> Remove Audio
+          </button>
+        )}
+      </div>
+
+      {value ? (
+        <div className="p-3 bg-white rounded-2xl border border-pink-200 shadow-2xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+              <Music className="w-3.5 h-3.5 text-[#d84b5a]" /> Voice Note / Audio Attached
+            </span>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current && fileInputRef.current.click()}
+              className="text-xs text-[#d84b5a] hover:underline font-semibold cursor-pointer"
+            >
+              Replace
+            </button>
+          </div>
+          <audio controls src={value} className="w-full h-8" />
+        </div>
+      ) : (
+        <div
+          onClick={() => fileInputRef.current && fileInputRef.current.click()}
+          className="cursor-pointer border-2 border-dashed border-gray-300 hover:border-[#EE95BB] hover:bg-[#fff9f9] rounded-2xl p-4 text-center transition group"
+        >
+          <div className="w-10 h-10 mx-auto mb-2 rounded-xl bg-gray-100 group-hover:bg-red-50 text-gray-400 group-hover:text-[#d84b5a] flex items-center justify-center transition">
+            {isProcessing ? (
+              <span className="w-4 h-4 border-2 border-gray-300 border-t-[#d84b5a] rounded-full animate-spin"></span>
+            ) : (
+              <Mic className="w-5 h-5" />
+            )}
+          </div>
+          <p className="text-xs font-semibold text-gray-700">
+            {isProcessing ? "Uploading audio..." : "Upload Voice Note or Custom Song (MP3 / WAV / M4A)"}
+          </p>
+          <p className="text-[10px] text-gray-400 mt-0.5">Plays when the client opens their personalized letter</p>
+        </div>
+      )}
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="audio/*"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+    </div>
+  );
+}
+
 export default function AdminDashboard({ session, onLogout }) {
   const [links, setLinks] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -242,10 +335,43 @@ export default function AdminDashboard({ session, onLogout }) {
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [orderSearchQuery, setOrderSearchQuery] = useState("");
   const [selectedPhotoModal, setSelectedPhotoModal] = useState(null);
+  const [expandedOrderIds, setExpandedOrderIds] = useState(new Set());
+  const [expandedLetterIds, setExpandedLetterIds] = useState(new Set());
+
+  // Custom Domain / URL Prefix Option (Option 6: Editable domain prefix without buying domains)
+  const [customDomainPrefix, setCustomDomainPrefix] = useState(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("abby_custom_domain_prefix") || "";
+    }
+    return "";
+  });
+
+  const toggleOrderExpand = (id) => {
+    setExpandedOrderIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleLetterExpand = (id) => {
+    setExpandedLetterIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   // PWA Install Prompt State
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
-  const [isAppInstalled, setIsAppInstalled] = useState(false);
+  const [isAppInstalled, setIsAppInstalled] = useState(() => {
+    if (typeof window === "undefined") return false;
+    if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return true;
+    if (window.navigator && window.navigator.standalone) return true;
+    return localStorage.getItem("abby_admin_app_installed") === "true";
+  });
   const [showInstallGuideModal, setShowInstallGuideModal] = useState(false);
 
   // Audio & Notification State
@@ -317,17 +443,36 @@ export default function AdminDashboard({ session, onLogout }) {
     }
   };
 
-  // Listen to PWA install prompt
+  // Listen to PWA install prompt & appinstalled event
   useEffect(() => {
     const handleBeforeInstall = (e) => {
       e.preventDefault();
       setDeferredInstallPrompt(e);
     };
-    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
-    if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) {
+    const handleAppInstalled = () => {
       setIsAppInstalled(true);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("abby_admin_app_installed", "true");
+      }
+      setDeferredInstallPrompt(null);
+    };
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+    window.addEventListener("appinstalled", handleAppInstalled);
+
+    if (
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      (window.navigator && window.navigator.standalone)
+    ) {
+      setIsAppInstalled(true);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("abby_admin_app_installed", "true");
+      }
     }
-    return () => window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+      window.removeEventListener("appinstalled", handleAppInstalled);
+    };
   }, []);
 
   const handleInstallAppClick = async () => {
@@ -336,10 +481,21 @@ export default function AdminDashboard({ session, onLogout }) {
       const choice = await deferredInstallPrompt.userChoice;
       if (choice.outcome === "accepted") {
         setIsAppInstalled(true);
+        if (typeof window !== "undefined") {
+          localStorage.setItem("abby_admin_app_installed", "true");
+        }
         setDeferredInstallPrompt(null);
       }
     } else {
       setShowInstallGuideModal(true);
+    }
+  };
+
+  const handleDismissInstallModal = () => {
+    setShowInstallGuideModal(false);
+    setIsAppInstalled(true);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("abby_admin_app_installed", "true");
     }
   };
 
@@ -437,9 +593,16 @@ export default function AdminDashboard({ session, onLogout }) {
     const customization = custom.customization || {};
     const photos = custom.photos || [];
 
+    const mappedPhotos = {};
+    for (let i = 0; i < 14; i++) {
+      const key = `photo${i + 1}`;
+      mappedPhotos[key] = (photos[i] && photos[i].dataUrl) ? photos[i].dataUrl : (customization[key] || "");
+    }
+
     setSelectedTemplate(tplId);
     setDynamicFormData({
       ...customization,
+      ...mappedPhotos,
       receiverName: order.receiver_name || customization.receiverName || "",
       senderName: order.sender_name || customization.senderName || "",
       photo: (photos.length > 0 && photos[0].dataUrl) ? photos[0].dataUrl : (customization.photo || ""),
@@ -697,20 +860,18 @@ export default function AdminDashboard({ session, onLogout }) {
 
         {/* User / PWA / Sound & Notifications */}
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Download / Install App Button */}
-          <button
-            type="button"
-            onClick={handleInstallAppClick}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs ${
-              isAppInstalled
-                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                : "bg-gradient-to-r from-[#d84b5a] to-[#c43343] text-white hover:opacity-95"
-            }`}
-            title="Download & Install CodeWithAbby Admin as an App on your Phone or PC"
-          >
-            <Smartphone className="w-3.5 h-3.5" />
-            <span>{isAppInstalled ? "App Installed" : "Download App"}</span>
-          </button>
+          {/* Download / Install App Button - Hidden once app is downloaded/installed */}
+          {!isAppInstalled && (
+            <button
+              type="button"
+              onClick={handleInstallAppClick}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs bg-gradient-to-r from-[#d84b5a] to-[#c43343] text-white hover:opacity-95"
+              title="Download & Install CodeWithAbby Admin as an App on your Phone or PC"
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              <span>Download App</span>
+            </button>
+          )}
 
           {/* Browser Notifications Toggle */}
           <button
@@ -768,47 +929,78 @@ export default function AdminDashboard({ session, onLogout }) {
 
       {/* Main Container */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
-        {/* Floating New Order Alert Banner */}
+        {/* ============================================================================== */}
+        {/* APPLE iPHONE DYNAMIC ISLAND / LOCKSCREEN STYLE NOTIFICATION BANNER             */}
+        {/* ============================================================================== */}
         {latestNewOrderAlert && (
-          <div className="bg-gradient-to-r from-[#d84b5a] via-[#e25464] to-[#c43343] text-white p-4 rounded-3xl shadow-lg flex items-center justify-between border-2 border-white/20 animate-pulse">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">
-                <BellRing className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <p className="text-sm font-bold flex items-center gap-2">
-                  <span>🎉 Naya Client Order Aaya!</span>
-                  <span className="text-[11px] bg-white/25 px-2 py-0.5 rounded-full font-mono">
-                    #{latestNewOrderAlert.orderId}
+          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[94%] max-w-lg transition-all duration-300 drop-shadow-2xl">
+            <div
+              style={{ backgroundColor: "rgba(24, 24, 27, 0.97)" }}
+              className="backdrop-blur-2xl text-white p-3.5 sm:p-4 rounded-[26px] shadow-2xl border border-white/20 flex items-center justify-between gap-3 font-sans ring-1 ring-black/80"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                {/* iOS App Icon Container */}
+                <div className="relative shrink-0">
+                  <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#d84b5a] to-[#ff6b7b] p-0.5 shadow-md flex items-center justify-center">
+                    <img
+                      src={codeWithAbbyLogo}
+                      alt="CodeWithAbby"
+                      className="w-full h-full rounded-[14px] object-cover"
+                    />
+                  </div>
+                  <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-[#1c1c1e] flex items-center justify-center text-[9px] font-bold">
+                    ✓
                   </span>
-                </p>
-                <p className="text-xs text-white/90 mt-0.5">
-                  Client <b>{latestNewOrderAlert.clientName}</b> ne <b>{latestNewOrderAlert.tplName}</b> order kiya!
-                </p>
+                </div>
+
+                {/* Content */}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2 mb-0.5">
+                    <span className="text-[11px] font-semibold text-white/60 uppercase tracking-wider flex items-center gap-1.5">
+                      <span>CodeWithAbby</span>
+                      <span>•</span>
+                      <span className="text-white/40 lowercase font-normal">now</span>
+                    </span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 text-pink-300 font-semibold">
+                      #{latestNewOrderAlert.orderId}
+                    </span>
+                  </div>
+                  <h4 className="text-sm font-bold text-white truncate leading-snug">
+                    🎉 New Order from {latestNewOrderAlert.clientName}
+                  </h4>
+                  <p className="text-xs text-white/80 truncate">
+                    Template: <span className="text-pink-300 font-medium">{latestNewOrderAlert.tplName}</span>
+                    {latestNewOrderAlert.receiverName ? ` for ${latestNewOrderAlert.receiverName}` : ""}
+                  </p>
+                </div>
               </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab("orders");
-                  setLatestNewOrderAlert(null);
-                }}
-                className="px-3.5 py-1.5 bg-white text-[#d84b5a] rounded-xl text-xs font-bold hover:bg-gray-50 transition cursor-pointer shadow-sm"
-              >
-                View Order & Photos 👁️
-              </button>
-              <button
-                type="button"
-                onClick={() => setLatestNewOrderAlert(null)}
-                className="p-1.5 text-white/80 hover:text-white rounded-lg transition cursor-pointer"
-                title="Dismiss Alert"
-              >
-                <X className="w-4 h-4" />
-              </button>
+
+              {/* iOS Action Pill */}
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("orders");
+                    setLatestNewOrderAlert(null);
+                  }}
+                  className="px-3.5 py-2 bg-gradient-to-r from-[#d84b5a] to-[#e05364] hover:brightness-110 text-white rounded-full text-xs font-bold shadow-md transition cursor-pointer flex items-center gap-1 active:scale-95"
+                >
+                  <span>Open</span>
+                  <span>→</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLatestNewOrderAlert(null)}
+                  className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white flex items-center justify-center transition cursor-pointer"
+                  title="Dismiss"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
         )}
+
         {/* Top Summary Metrics */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div
@@ -1018,7 +1210,7 @@ export default function AdminDashboard({ session, onLogout }) {
                 </p>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {filteredOrders.map((ord) => {
                   const custom = ord.custom_data || {};
                   const orderId = custom.orderId || ord.slug.replace("order-", "").toUpperCase();
@@ -1026,7 +1218,95 @@ export default function AdminDashboard({ session, onLogout }) {
                   const isCompleted = custom.status === "completed";
                   const photos = custom.photos || [];
                   const customization = custom.customization || {};
+                  const generatedSlug = custom.generatedSlug || (ord.slug && !ord.slug.startsWith("order-") ? ord.slug : null);
+                  const isExpanded = expandedOrderIds.has(ord.id);
+                  const customerName = ord.sender_name || custom.customerName || "Customer";
+                  const receiverName = ord.receiver_name || custom.receiverName || "Recipient";
+                  const liveUrl = generatedSlug ? `${window.location.origin}/p/${generatedSlug}` : null;
+                  const voiceNote = customization.voiceNote || custom.voiceNoteUrl || custom.voiceNote || customization.audio;
 
+                  // --------------------------------------------------------------------------
+                  // 1. COMPACT VIEW (FOR COMPLETED ORDERS - DEFAULT COLLAPSED)
+                  // --------------------------------------------------------------------------
+                  if (isCompleted && !isExpanded) {
+                    return (
+                      <div
+                        key={ord.id}
+                        className="bg-white rounded-2xl p-3.5 sm:p-4 border border-gray-200 shadow-2xs hover:border-gray-300 transition flex flex-wrap items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">
+                            #{orderId}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-bold text-gray-900 truncate">
+                              {customerName} <span className="text-gray-400 font-normal">➔</span> {receiverName}
+                            </p>
+                            <p className="text-[11px] text-gray-500 truncate">
+                              {custom.templateName || tpl.name} • <span className="text-emerald-600 font-medium">{custom.price || "₹99"}</span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {liveUrl && (
+                            <a
+                              href={liveUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-2.5 py-1 rounded-lg bg-pink-50 text-[#d84b5a] font-semibold flex items-center gap-1 hover:bg-pink-100 transition text-[11px]"
+                            >
+                              <ExternalLink className="w-3 h-3" /> /p/{generatedSlug}
+                            </a>
+                          )}
+
+                          {custom.customerPhone && liveUrl && (
+                            <a
+                              href={`https://wa.me/${custom.customerPhone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
+                                `Hey ${customerName}! 🎉 Aapki personalized website for ${receiverName} is READY! ❤️✨\n\n🔗 Website Link:\n${liveUrl}\n\nCheck it out and let me know how you like it! 🚀`
+                              )}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex items-center gap-1 transition text-[11px]"
+                              title="Send ready website link on WhatsApp"
+                            >
+                              <Phone className="w-3 h-3" /> WhatsApp
+                            </a>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => handleToggleOrderStatus(ord, "pending")}
+                            className="px-2.5 py-1 rounded-lg border border-gray-200 text-gray-500 hover:text-gray-800 hover:bg-gray-50 text-[11px] transition cursor-pointer"
+                            title="Move back to Pending"
+                          >
+                            Reopen
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => toggleOrderExpand(ord.id)}
+                            className="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold flex items-center gap-1 transition cursor-pointer text-[11px]"
+                          >
+                            Details <ChevronDown className="w-3 h-3" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteOrder(ord)}
+                            className="p-1 text-gray-400 hover:text-red-600 transition cursor-pointer"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  // --------------------------------------------------------------------------
+                  // 2. DETAILED VIEW (FOR PENDING ORDERS OR EXPANDED COMPLETED ORDERS)
+                  // --------------------------------------------------------------------------
                   return (
                     <div
                       key={ord.id}
@@ -1064,15 +1344,15 @@ export default function AdminDashboard({ session, onLogout }) {
                         </div>
                       </div>
 
-                      {/* Customer Info & WhatsApp */}
+                      {/* Customer Info & WhatsApp Contact */}
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-gray-50/70 border border-gray-100 text-xs">
                         <div>
                           <span className="text-gray-400 block text-[10px] uppercase font-semibold">Customer (From)</span>
-                          <span className="font-bold text-gray-800">{ord.sender_name || custom.customerName || "Customer"}</span>
+                          <span className="font-bold text-gray-800">{customerName}</span>
                         </div>
                         <div>
                           <span className="text-gray-400 block text-[10px] uppercase font-semibold">Recipient (For)</span>
-                          <span className="font-bold text-gray-800">{ord.receiver_name || custom.receiverName || "Recipient"}</span>
+                          <span className="font-bold text-gray-800">{receiverName}</span>
                         </div>
                         <div className="flex items-center justify-between">
                           <div>
@@ -1081,7 +1361,9 @@ export default function AdminDashboard({ session, onLogout }) {
                           </div>
                           {custom.customerPhone && (
                             <a
-                              href={`https://wa.me/${custom.customerPhone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(`Hey ${ord.sender_name}! I saw your order #${orderId} on CodeWithAbby. Working on your website now! 🚀`)}`}
+                              href={`https://wa.me/${custom.customerPhone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
+                                `Hey ${customerName}! I saw your order #${orderId} on CodeWithAbby. Working on your surprise website now! 🚀`
+                              )}`}
                               target="_blank"
                               rel="noreferrer"
                               className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 flex items-center gap-1 transition text-[11px]"
@@ -1092,28 +1374,129 @@ export default function AdminDashboard({ session, onLogout }) {
                         </div>
                       </div>
 
+                      {/* Auto-Generated Live Link Delivery Banner */}
+                      {liveUrl && (
+                        <div className="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border border-emerald-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+                          <div className="min-w-0">
+                            <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block">
+                              ✨ Live Website Ready to Share:
+                            </span>
+                            <a
+                              href={liveUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="font-mono text-emerald-900 font-semibold hover:underline truncate block max-w-sm sm:max-w-md"
+                            >
+                              {liveUrl}
+                            </a>
+                          </div>
+
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {custom.customerPhone && (
+                              <a
+                                href={`https://wa.me/${custom.customerPhone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
+                                  `Hey ${customerName}! 🎉 Your personalized website for ${receiverName} is READY! ❤️✨\n\n🔗 Tap here to open your surprise website:\n${liveUrl}\n\nCheck it out and let me know how you like it! 🚀`
+                                )}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 shadow-sm transition text-xs"
+                                title="1-Click Send live website link on WhatsApp"
+                              >
+                                <Phone className="w-3.5 h-3.5" /> 🚀 Send on WhatsApp
+                              </a>
+                            )}
+
+                            <a
+                              href={liveUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-3 py-1.5 rounded-xl bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 font-semibold flex items-center gap-1 transition text-xs shadow-2xs"
+                            >
+                              <Eye className="w-3.5 h-3.5" /> Preview
+                            </a>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(liveUrl);
+                                alert("Live website link copied to clipboard! 📋");
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 font-semibold flex items-center gap-1 transition text-xs shadow-2xs cursor-pointer"
+                            >
+                              <Copy className="w-3.5 h-3.5" /> Copy
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Voice Note / Audio Message (Option 1) */}
+                      {voiceNote && (
+                        <div className="p-3 bg-pink-50/50 rounded-2xl border border-pink-200/80 flex items-center justify-between gap-3 text-xs">
+                          <div className="flex items-center gap-2">
+                            <div className="w-8 h-8 rounded-xl bg-[#d84b5a] text-white flex items-center justify-center">
+                              <Mic className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <p className="font-bold text-gray-900">Customer Attached Voice Note / Song</p>
+                              <p className="text-[11px] text-gray-500">Plays when recipient opens letter</p>
+                            </div>
+                          </div>
+                          <audio controls src={voiceNote} className="h-8 max-w-xs" />
+                        </div>
+                      )}
+
                       {/* Customization Details: What to change */}
                       <div className="space-y-2">
                         <span className="text-xs font-bold uppercase tracking-wider text-[#d84b5a] flex items-center gap-1.5">
-                          <FileText className="w-3.5 h-3.5" /> What to change (Customization Messages)
+                          <FileText className="w-3.5 h-3.5" /> Customization Notes & Messages
                         </span>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                           {Object.entries(customization).map(([k, v]) => {
-                            if (!v || typeof v === "object" || k === "photo" || k === "photo2" || k === "photo3") return null;
-                            const isLong = String(v).length > 60 || String(v).includes("\n");
+                            if (!v || typeof v === "object" || k === "photo" || k === "photo2" || k === "photo3" || k === "voiceNote" || k === "audio") return null;
+                            const textVal = String(v);
+                            const isLong = textVal.length > 90 || textVal.includes("\n");
+                            const isLetterExpanded = expandedLetterIds.has(`${ord.id}-${k}`);
+
+                            if (isLong) {
+                              return (
+                                <div
+                                  key={k}
+                                  className="sm:col-span-2 p-3 rounded-2xl bg-pink-50/30 border border-pink-100 space-y-1.5"
+                                >
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-[10px] font-bold text-[#d84b5a] uppercase">
+                                      {k.replace(/([A-Z])/g, " $1")}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleLetterExpand(`${ord.id}-${k}`)}
+                                      className="text-[11px] text-[#d84b5a] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+                                    >
+                                      {isLetterExpanded ? (
+                                        <>Show less <ChevronUp className="w-3 h-3" /></>
+                                      ) : (
+                                        <>Read full message ({textVal.length} chars) <ChevronDown className="w-3 h-3" /></>
+                                      )}
+                                    </button>
+                                  </div>
+                                  <p className="text-gray-800 whitespace-pre-wrap font-medium leading-relaxed">
+                                    {isLetterExpanded ? textVal : `${textVal.slice(0, 110)}...`}
+                                  </p>
+                                </div>
+                              );
+                            }
+
                             return (
                               <div
                                 key={k}
-                                className={`p-2.5 rounded-xl border border-gray-100 bg-white ${
-                                  isLong ? "sm:col-span-2 bg-pink-50/20 border-pink-100" : ""
-                                }`}
+                                className="p-2.5 rounded-xl border border-gray-100 bg-white"
                               >
                                 <span className="text-[10px] font-semibold text-gray-400 uppercase block mb-0.5">
                                   {k.replace(/([A-Z])/g, " $1")}
                                 </span>
-                                <p className="text-gray-800 whitespace-pre-wrap font-medium leading-relaxed">
-                                  {String(v)}
+                                <p className="text-gray-800 font-medium truncate">
+                                  {textVal}
                                 </p>
                               </div>
                             );
@@ -1122,29 +1505,23 @@ export default function AdminDashboard({ session, onLogout }) {
                       </div>
 
                       {/* Attached Photos Gallery */}
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold uppercase tracking-wider text-gray-700 flex items-center gap-1.5">
-                            <ImageIcon className="w-3.5 h-3.5 text-[#d84b5a]" />
-                            Customer Attached Photos ({photos.length})
-                          </span>
-                          {photos.length > 0 && (
-                            <span className="text-[11px] text-emerald-600 font-medium">
-                              ✓ All {photos.length} photos delivered & saved
+                      {photos.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold uppercase tracking-wider text-gray-700 flex items-center gap-1.5">
+                              <ImageIcon className="w-3.5 h-3.5 text-[#d84b5a]" />
+                              Customer Attached Photos ({photos.length})
                             </span>
-                          )}
-                        </div>
-
-                        {photos.length === 0 ? (
-                          <div className="p-3 rounded-xl bg-gray-50 border border-gray-100 text-xs text-gray-400 italic">
-                            No photos attached by customer (customer chose template default illustrations).
+                            <span className="text-[11px] text-emerald-600 font-medium">
+                              ✓ {photos.length} photos delivered
+                            </span>
                           </div>
-                        ) : (
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+
+                          <div className="flex items-center gap-3 overflow-x-auto pb-2">
                             {photos.map((p, pIdx) => (
                               <div
                                 key={pIdx}
-                                className="group relative aspect-square rounded-2xl overflow-hidden border border-gray-200 bg-gray-100 shadow-2xs"
+                                className="group relative w-20 h-20 shrink-0 rounded-2xl overflow-hidden border border-gray-200 bg-gray-100 shadow-2xs"
                               >
                                 <img
                                   src={p.dataUrl}
@@ -1152,35 +1529,29 @@ export default function AdminDashboard({ session, onLogout }) {
                                   className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                                 />
 
-                                {/* Overlay on hover */}
-                                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2 p-2">
+                                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1.5 p-1">
                                   <button
                                     type="button"
                                     onClick={() => setSelectedPhotoModal({ url: p.dataUrl, name: p.name || `Photo ${pIdx + 1}` })}
-                                    className="p-1.5 rounded-lg bg-white/90 text-gray-800 hover:bg-white text-xs font-semibold flex items-center gap-1 shadow-sm cursor-pointer"
-                                    title="View Fullscreen"
+                                    className="p-1 rounded-md bg-white text-gray-800 text-[10px] cursor-pointer"
+                                    title="Zoom"
                                   >
-                                    <ZoomIn className="w-3.5 h-3.5" />
+                                    <ZoomIn className="w-3 h-3" />
                                   </button>
-
                                   <a
                                     href={p.dataUrl}
                                     download={p.name || `order-${orderId}-photo-${pIdx + 1}.jpg`}
-                                    className="p-1.5 rounded-lg bg-[#d84b5a] text-white hover:bg-[#c33d4b] text-xs font-semibold flex items-center gap-1 shadow-sm cursor-pointer"
-                                    title="Download Photo"
+                                    className="p-1 rounded-md bg-[#d84b5a] text-white text-[10px] cursor-pointer"
+                                    title="Download"
                                   >
-                                    <Download className="w-3.5 h-3.5" />
+                                    <Download className="w-3 h-3" />
                                   </a>
                                 </div>
-
-                                <span className="absolute bottom-0 inset-x-0 bg-black/60 text-[10px] text-white px-2 py-0.5 truncate text-center">
-                                  {p.name || `Photo ${pIdx + 1}`}
-                                </span>
                               </div>
                             ))}
                           </div>
-                        )}
-                      </div>
+                        </div>
+                      )}
 
                       {/* Order Action Buttons */}
                       <div className="pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2.5">
@@ -1190,7 +1561,7 @@ export default function AdminDashboard({ session, onLogout }) {
                             onClick={() => handleGenerateFromOrder(ord)}
                             className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#d84b5a] to-[#EE95BB] hover:from-[#c33d4b] hover:to-[#df7ba4] text-white text-xs font-semibold tracking-wide flex items-center gap-1.5 shadow-sm transition cursor-pointer"
                           >
-                            <Sparkles className="w-3.5 h-3.5" /> ⚡ 1-Click Generate Client Link
+                            <Sparkles className="w-3.5 h-3.5" /> ⚡ 1-Click Generate / Edit Link
                           </button>
 
                           <button
@@ -1205,6 +1576,16 @@ export default function AdminDashboard({ session, onLogout }) {
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             {isCompleted ? "Mark as Pending" : "Mark as Completed"}
                           </button>
+
+                          {isCompleted && (
+                            <button
+                              type="button"
+                              onClick={() => toggleOrderExpand(ord.id)}
+                              className="px-3 py-2 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition cursor-pointer flex items-center gap-1"
+                            >
+                              Collapse <ChevronUp className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
 
                         <button
@@ -1637,6 +2018,58 @@ export default function AdminDashboard({ session, onLogout }) {
                   ))}
                 </div>
 
+                {/* Voice Note / Audio Message (Option 1) */}
+                <div className="p-4 rounded-2xl bg-white border border-pink-100 shadow-2xs space-y-2">
+                  <AudioUploadField
+                    label="Voice Note / Audio Message (Optional)"
+                    value={dynamicFormData.voiceNote || ""}
+                    onChange={(val) => handleDynamicFieldChange("voiceNote", val)}
+                  />
+                </div>
+
+                {/* Custom Domain / Editable Prefix (Option 6: No domain purchase needed) */}
+                <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-bold text-gray-800 flex items-center gap-1.5 uppercase tracking-wider">
+                      <Globe2 className="w-3.5 h-3.5 text-[#d84b5a]" /> Custom Domain / URL Prefix (Option 6)
+                    </label>
+                    <span className="text-[10px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                      Edit Freely • No Domain Buying Needed
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-gray-500">
+                    Aap yahan client ke liye custom domain ya link prefix apni marzi se edit kar sakte hain (e.g. <code>https://priya.codewithabby.in</code> ya <code>{window.location.origin}/p/</code>):
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={customDomainPrefix}
+                      onChange={(e) => {
+                        setCustomDomainPrefix(e.target.value);
+                        if (typeof window !== "undefined") {
+                          localStorage.setItem("abby_custom_domain_prefix", e.target.value);
+                        }
+                      }}
+                      placeholder={`${window.location.origin}/p/`}
+                      className="flex-1 px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
+                    />
+                    {customDomainPrefix && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCustomDomainPrefix("");
+                          if (typeof window !== "undefined") {
+                            localStorage.removeItem("abby_custom_domain_prefix");
+                          }
+                        }}
+                        className="px-2.5 py-2 text-xs font-semibold text-gray-600 hover:text-gray-900 bg-gray-200/80 rounded-xl transition cursor-pointer"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                </div>
+
                 {/* 3. Custom Slug (Optional) */}
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-gray-700 mb-1.5">
@@ -1644,7 +2077,7 @@ export default function AdminDashboard({ session, onLogout }) {
                   </label>
                   <div className="flex items-center">
                     <span className="px-3 py-2 bg-gray-100 border border-r-0 border-gray-200 rounded-l-xl text-xs text-gray-500 font-mono">
-                      /p/
+                      {customDomainPrefix || "/p/"}
                     </span>
                     <input
                       type="text"
@@ -2074,7 +2507,7 @@ export default function AdminDashboard({ session, onLogout }) {
               </div>
               <button
                 type="button"
-                onClick={() => setShowInstallGuideModal(false)}
+                onClick={handleDismissInstallModal}
                 className="p-1.5 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -2112,7 +2545,7 @@ export default function AdminDashboard({ session, onLogout }) {
 
             <button
               type="button"
-              onClick={() => setShowInstallGuideModal(false)}
+              onClick={handleDismissInstallModal}
               className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#d84b5a] to-[#c43343] text-white font-bold text-xs shadow-md hover:opacity-95 transition cursor-pointer"
             >
               Theek Hai, Samajh Gaya! 👍

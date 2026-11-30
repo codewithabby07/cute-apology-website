@@ -109,12 +109,17 @@ export default function PersonalizedView({ slug }) {
     };
 
     const qParams = new URLSearchParams();
-    qParams.set("agy_data", JSON.stringify(customDataPayload));
+    qParams.set("slug", slug);
+    const urlSafePayload = {};
     Object.keys(customDataPayload).forEach((k) => {
-      if (customDataPayload[k] !== undefined && customDataPayload[k] !== null) {
-        qParams.set(k, String(customDataPayload[k]));
-      }
+      const val = customDataPayload[k];
+      if (val === undefined || val === null || k === "photos") return;
+      const str = String(val);
+      if (str.startsWith("data:") || str.length > 500) return;
+      urlSafePayload[k] = val;
+      qParams.set(k, str);
     });
+    qParams.set("agy_data", JSON.stringify(urlSafePayload));
 
     const iframeUrl = `${template.liveUrl}?${qParams.toString()}`;
 
