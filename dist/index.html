@@ -7,6 +7,15 @@
   <title>Cute Apology Website | Cutiepage</title>
   <link rel="icon" href="/logo.webp" type="image/webp">
   
+  <!-- PWA & Mobile Web App Manifest -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#d84b5a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Abby Admin">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  
   <!-- Preload hero illustration -->
   <link rel="preload" as="image" href="/assets/intro.gif">
   
@@ -44,5 +53,18 @@
 
   <!-- Standalone Application Bundle -->
   <script src="/bundle.js?v=2.3"></script>
+
+  <!-- Service Worker Registration for PWA & Offline Support -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').then(reg => {
+          console.log('[PWA] Service Worker registered:', reg.scope);
+        }).catch(err => {
+          console.log('[PWA] Service Worker registration failed:', err);
+        });
+      });
+    }
+  </script>
 </body>
 </html>

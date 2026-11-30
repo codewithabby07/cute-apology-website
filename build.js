@@ -57,12 +57,20 @@ copyFile(path.join(__dirname, 'index.html'), path.join(distDir, 'index.html'));
 copyFile(path.join(__dirname, 'styles.css'), path.join(distDir, 'styles.css'));
 copyFile(path.join(__dirname, 'intro.gif'), path.join(distDir, 'intro.gif'));
 copyFile(path.join(__dirname, 'logo.webp'), path.join(distDir, 'logo.webp'));
+copyFile(path.join(__dirname, 'manifest.json'), path.join(distDir, 'manifest.json'));
+copyFile(path.join(__dirname, 'sw.js'), path.join(distDir, 'sw.js'));
+copyFile(path.join(__dirname, 'icon-192.png'), path.join(distDir, 'icon-192.png'));
+copyFile(path.join(__dirname, 'icon-512.png'), path.join(distDir, 'icon-512.png'));
 copyDir(path.join(__dirname, 'assets'), path.join(distDir, 'assets'));
 copyDir(path.join(__dirname, 'birthday-wish-template'), path.join(distDir, 'birthday-wish-template'));
 copyDir(path.join(__dirname, 'template-covers'), path.join(distDir, 'template-covers'));
 
 const vercelStaticDir = path.join(__dirname, '.vercel', 'output', 'static');
 if (fs.existsSync(vercelStaticDir)) {
+  copyFile(path.join(__dirname, 'manifest.json'), path.join(vercelStaticDir, 'manifest.json'));
+  copyFile(path.join(__dirname, 'sw.js'), path.join(vercelStaticDir, 'sw.js'));
+  copyFile(path.join(__dirname, 'icon-192.png'), path.join(vercelStaticDir, 'icon-192.png'));
+  copyFile(path.join(__dirname, 'icon-512.png'), path.join(vercelStaticDir, 'icon-512.png'));
   copyDir(path.join(__dirname, 'template-covers'), path.join(vercelStaticDir, 'template-covers'));
   copyDir(path.join(__dirname, 'birthday-wish-template'), path.join(vercelStaticDir, 'birthday-wish-template'));
   copyFile(path.join(__dirname, 'bundle.js'), path.join(vercelStaticDir, 'bundle.js'));

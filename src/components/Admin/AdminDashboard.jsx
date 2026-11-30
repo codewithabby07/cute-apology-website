@@ -36,7 +36,12 @@ import {
   Phone,
   Clock,
   MessageSquare,
-  FileText
+  FileText,
+  Bell,
+  BellRing,
+  Smartphone,
+  Volume2,
+  VolumeX
 } from "lucide-react";
 
 /**
@@ -238,6 +243,106 @@ export default function AdminDashboard({ session, onLogout }) {
   const [orderSearchQuery, setOrderSearchQuery] = useState("");
   const [selectedPhotoModal, setSelectedPhotoModal] = useState(null);
 
+  // PWA Install Prompt State
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
+  const [isAppInstalled, setIsAppInstalled] = useState(false);
+  const [showInstallGuideModal, setShowInstallGuideModal] = useState(false);
+
+  // Audio & Notification State
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [notifPermission, setNotifPermission] = useState(() =>
+    typeof window !== "undefined" && "Notification" in window ? Notification.permission : "default"
+  );
+  const [latestNewOrderAlert, setLatestNewOrderAlert] = useState(null);
+  const knownOrderIdsRef = useRef(new Set());
+  const initialLoadDoneRef = useRef(false);
+
+  // Play pleasant notification bell chime using Web Audio API
+  const playOrderChime = () => {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      if (ctx.state === "suspended") {
+        ctx.resume();
+      }
+      const now = ctx.currentTime;
+      const pitches = [698.46, 880.00, 1046.50, 1318.51];
+      pitches.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + i * 0.1);
+        gain.gain.setValueAtTime(0, now + i * 0.1);
+        gain.gain.linearRampToValueAtTime(0.3, now + i * 0.1 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.1 + 0.55);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.1);
+        osc.stop(now + i * 0.1 + 0.6);
+      });
+    } catch (e) {
+      console.log("AudioContext chime notice:", e);
+    }
+  };
+
+  // Request browser notification permission
+  const requestNotificationPermission = async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      alert("Browser notifications are not supported on this browser.");
+      return;
+    }
+    try {
+      const perm = await Notification.requestPermission();
+      setNotifPermission(perm);
+      if (perm === "granted") {
+        playOrderChime();
+        if (navigator.serviceWorker?.controller) {
+          navigator.serviceWorker.ready.then((reg) => {
+            reg.showNotification("🔔 Order Notifications Active!", {
+              body: "CodeWithAbby Admin will now alert you instantly whenever a client orders!",
+              icon: "/icon-192.png",
+              badge: "/icon-192.png"
+            });
+          });
+        } else {
+          new Notification("🔔 Order Notifications Active!", {
+            body: "CodeWithAbby Admin will now alert you instantly whenever a client orders!",
+            icon: "/icon-192.png"
+          });
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // Listen to PWA install prompt
+  useEffect(() => {
+    const handleBeforeInstall = (e) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+    if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) {
+      setIsAppInstalled(true);
+    }
+    return () => window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+  }, []);
+
+  const handleInstallAppClick = async () => {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice.outcome === "accepted") {
+        setIsAppInstalled(true);
+        setDeferredInstallPrompt(null);
+      }
+    } else {
+      setShowInstallGuideModal(true);
+    }
+  };
+
   // Load links and client orders from Supabase
   const refreshLinks = async () => {
     try {
@@ -251,22 +356,80 @@ export default function AdminDashboard({ session, onLogout }) {
     }
   };
 
-  const refreshOrders = async () => {
+  const refreshOrders = async (silent = false) => {
     try {
-      setOrdersLoading(true);
+      if (!silent) setOrdersLoading(true);
       const data = await platformApi.listAllOrders();
-      setOrders(data || []);
-      setOrdersLoading(false);
+      const currentList = data || [];
+
+      // Check if new orders arrived after initial load
+      if (initialLoadDoneRef.current) {
+        const brandNew = currentList.filter((o) => !knownOrderIdsRef.current.has(o.id));
+        if (brandNew.length > 0) {
+          const topOrder = brandNew[0];
+          const custom = topOrder.custom_data || {};
+          const cName = custom.customerName || "Client";
+          const tName = custom.templateName || "Personalized Website";
+          const rName = custom.receiverName || "Special Someone";
+          const ordId = custom.orderId || topOrder.slug.replace("order-", "").toUpperCase();
+
+          if (soundEnabled) {
+            playOrderChime();
+          }
+
+          if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+            try {
+              if (navigator.serviceWorker?.controller) {
+                navigator.serviceWorker.ready.then((reg) => {
+                  reg.showNotification(`🔔 Naya Order Aaya! #${ordId}`, {
+                    body: `${cName} ne ${tName} order kiya for ${rName}!`,
+                    icon: "/icon-192.png",
+                    badge: "/icon-192.png",
+                    vibrate: [200, 100, 200, 100, 200],
+                    tag: topOrder.id
+                  });
+                });
+              } else {
+                new Notification(`🔔 Naya Order Aaya! #${ordId}`, {
+                  body: `${cName} ne ${tName} order kiya for ${rName}!`,
+                  icon: "/icon-192.png"
+                });
+              }
+            } catch (err) {
+              console.error(err);
+            }
+          }
+
+          setLatestNewOrderAlert({
+            orderId: ordId,
+            clientName: cName,
+            tplName: tName,
+            receiverName: rName
+          });
+        }
+      }
+
+      currentList.forEach((o) => knownOrderIdsRef.current.add(o.id));
+      initialLoadDoneRef.current = true;
+      setOrders(currentList);
+      if (!silent) setOrdersLoading(false);
     } catch (err) {
       console.error("Error loading orders:", err);
-      setOrdersLoading(false);
+      if (!silent) setOrdersLoading(false);
     }
   };
 
   useEffect(() => {
     refreshLinks();
-    refreshOrders();
-  }, []);
+    refreshOrders(false);
+
+    // Auto-poll orders every 5 seconds for instant notification
+    const interval = setInterval(() => {
+      refreshOrders(true);
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [soundEnabled]);
 
   const handleGenerateFromOrder = (order) => {
     const custom = order.custom_data || {};
@@ -532,12 +695,69 @@ export default function AdminDashboard({ session, onLogout }) {
           </div>
         </div>
 
-        {/* User / Sign Out */}
-        <div className="flex items-center gap-3">
+        {/* User / PWA / Sound & Notifications */}
+        <div className="flex items-center gap-2 sm:gap-3">
+          {/* Download / Install App Button */}
+          <button
+            type="button"
+            onClick={handleInstallAppClick}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs ${
+              isAppInstalled
+                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                : "bg-gradient-to-r from-[#d84b5a] to-[#c43343] text-white hover:opacity-95"
+            }`}
+            title="Download & Install CodeWithAbby Admin as an App on your Phone or PC"
+          >
+            <Smartphone className="w-3.5 h-3.5" />
+            <span>{isAppInstalled ? "App Installed" : "Download App"}</span>
+          </button>
+
+          {/* Browser Notifications Toggle */}
+          <button
+            type="button"
+            onClick={requestNotificationPermission}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 cursor-pointer ${
+              notifPermission === "granted"
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                : "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
+            }`}
+            title={notifPermission === "granted" ? "Order Notifications Active" : "Click to Enable Browser Notifications"}
+          >
+            {notifPermission === "granted" ? (
+              <>
+                <Bell className="w-3.5 h-3.5 text-emerald-600" />
+                <span className="hidden sm:inline">Alerts Active</span>
+              </>
+            ) : (
+              <>
+                <BellRing className="w-3.5 h-3.5 text-amber-600 animate-bounce" />
+                <span>Enable Alerts</span>
+              </>
+            )}
+          </button>
+
+          {/* Sound Alert Toggle */}
+          <button
+            type="button"
+            onClick={() => {
+              const next = !soundEnabled;
+              setSoundEnabled(next);
+              if (next) playOrderChime();
+            }}
+            className={`p-2 rounded-xl border transition cursor-pointer ${
+              soundEnabled
+                ? "bg-pink-50 text-[#d84b5a] border-pink-200 hover:bg-pink-100"
+                : "bg-gray-100 text-gray-400 border-gray-200 hover:bg-gray-200"
+            }`}
+            title={soundEnabled ? "Order Sound Active (Click to Mute)" : "Order Sound Muted (Click to Unmute)"}
+          >
+            {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+          </button>
+
           {onLogout && (
             <button
               onClick={onLogout}
-              className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-xl transition"
+              className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-xl transition cursor-pointer"
               title="Sign Out"
             >
               <LogOut className="w-4 h-4" />
@@ -548,6 +768,47 @@ export default function AdminDashboard({ session, onLogout }) {
 
       {/* Main Container */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+        {/* Floating New Order Alert Banner */}
+        {latestNewOrderAlert && (
+          <div className="bg-gradient-to-r from-[#d84b5a] via-[#e25464] to-[#c43343] text-white p-4 rounded-3xl shadow-lg flex items-center justify-between border-2 border-white/20 animate-pulse">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">
+                <BellRing className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <p className="text-sm font-bold flex items-center gap-2">
+                  <span>🎉 Naya Client Order Aaya!</span>
+                  <span className="text-[11px] bg-white/25 px-2 py-0.5 rounded-full font-mono">
+                    #{latestNewOrderAlert.orderId}
+                  </span>
+                </p>
+                <p className="text-xs text-white/90 mt-0.5">
+                  Client <b>{latestNewOrderAlert.clientName}</b> ne <b>{latestNewOrderAlert.tplName}</b> order kiya!
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("orders");
+                  setLatestNewOrderAlert(null);
+                }}
+                className="px-3.5 py-1.5 bg-white text-[#d84b5a] rounded-xl text-xs font-bold hover:bg-gray-50 transition cursor-pointer shadow-sm"
+              >
+                View Order & Photos 👁️
+              </button>
+              <button
+                type="button"
+                onClick={() => setLatestNewOrderAlert(null)}
+                className="p-1.5 text-white/80 hover:text-white rounded-lg transition cursor-pointer"
+                title="Dismiss Alert"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
         {/* Top Summary Metrics */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div
@@ -700,6 +961,32 @@ export default function AdminDashboard({ session, onLogout }) {
                     Completed ({orders.filter((o) => o.custom_data?.status === "completed").length})
                   </option>
                 </select>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playOrderChime();
+                    if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+                      new Notification("🔔 Test Order Alert!", {
+                        body: "Abby, aapka order bell sound aur notification perfectly work kar raha hai!",
+                        icon: "/icon-192.png"
+                      });
+                    } else {
+                      requestNotificationPermission();
+                    }
+                    setLatestNewOrderAlert({
+                      orderId: "TEST-9988",
+                      clientName: "Priya Sharma",
+                      tplName: "Interactive Birthday Wish Website",
+                      receiverName: "Rahul"
+                    });
+                  }}
+                  className="px-3 py-1.5 text-xs font-semibold text-[#d84b5a] bg-pink-50 hover:bg-pink-100 border border-pink-200 rounded-xl transition cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                  title="Test Order Bell Sound & Notification Alert"
+                >
+                  <BellRing className="w-3.5 h-3.5 animate-bounce" />
+                  <span>Test Alert</span>
+                </button>
 
                 <button
                   type="button"
@@ -1759,6 +2046,77 @@ export default function AdminDashboard({ session, onLogout }) {
                 className="max-h-[72vh] max-w-full object-contain rounded-xl shadow-lg"
               />
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================================== */}
+      {/* PWA APP DOWNLOAD & INSTALL INSTRUCTIONS MODAL                                 */}
+      {/* ============================================================================== */}
+      {showInstallGuideModal && (
+        <div
+          onClick={() => setShowInstallGuideModal(false)}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 cursor-pointer"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#f1dede] space-y-5 cursor-default"
+          >
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#d84b5a] to-[#c43343] text-white flex items-center justify-center shadow-sm">
+                  <Smartphone className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900">Install Admin App</h3>
+                  <p className="text-[11px] text-gray-500">Download & install as a native phone/desktop app</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowInstallGuideModal(false)}
+                className="p-1.5 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs text-gray-700">
+              <div className="p-3.5 bg-gray-50 rounded-2xl border border-gray-200/70">
+                <p className="font-bold text-gray-900 flex items-center gap-1.5 mb-1 text-sm">
+                  <span>📱</span> Android Phone / Chrome:
+                </p>
+                <p className="text-gray-600">
+                  Chrome browser ke top-right <b>three dots (⋮)</b> menu par tap karein aur <b>"Install App"</b> ya <b>"Add to Home screen"</b> choose karein.
+                </p>
+              </div>
+
+              <div className="p-3.5 bg-gray-50 rounded-2xl border border-gray-200/70">
+                <p className="font-bold text-gray-900 flex items-center gap-1.5 mb-1 text-sm">
+                  <span>🍏</span> iPhone / iPad (Safari):
+                </p>
+                <p className="text-gray-600">
+                  Safari mein niche <b>Share icon (📤)</b> par tap karein aur list se <b>"Add to Home Screen" (➕)</b> par click karein.
+                </p>
+              </div>
+
+              <div className="p-3.5 bg-gray-50 rounded-2xl border border-gray-200/70">
+                <p className="font-bold text-gray-900 flex items-center gap-1.5 mb-1 text-sm">
+                  <span>💻</span> Laptop / Desktop (Chrome / Edge):
+                </p>
+                <p className="text-gray-600">
+                  Browser ke address bar ke right side mein <b>Install App (💻 / ⬇️)</b> icon par click karein.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowInstallGuideModal(false)}
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#d84b5a] to-[#c43343] text-white font-bold text-xs shadow-md hover:opacity-95 transition cursor-pointer"
+            >
+              Theek Hai, Samajh Gaya! 👍
+            </button>
           </div>
         </div>
       )}
