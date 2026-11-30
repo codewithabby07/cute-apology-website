@@ -26,6 +26,12 @@ export default function PersonalizedView({ slug }) {
         setNotFound(false);
         setLoading(false);
 
+        // Dynamically set page title matching the actual template
+        const tpl = getTemplate(link.template_id);
+        const receiver = link.receiver_name || "Special Someone";
+        const tplName = tpl ? tpl.name.split("(")[0].trim() : "Personalized Surprise";
+        document.title = `${tplName} for ${receiver} ❤️ | CodeWithAbby`;
+
         // Record page view asynchronously
         platformApi.recordLinkView(slug).catch(() => {});
       } catch (err) {
@@ -52,7 +58,7 @@ export default function PersonalizedView({ slug }) {
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#FBF5F4] p-4 text-center">
         <div className="w-12 h-12 border-4 border-[#EE95BB]/30 border-t-[#d84b5a] rounded-full animate-spin mb-4"></div>
         <p className="font-['Montserrat'] text-sm tracking-wide text-gray-500">
-          Unwrapping your apology with love... 🤍
+          Unwrapping your personalized surprise with love... ✨
         </p>
       </div>
     );
@@ -66,10 +72,10 @@ export default function PersonalizedView({ slug }) {
             💌
           </div>
           <h2 className="text-2xl font-bold text-gray-800 font-['Playfair_Display'] mb-3">
-            Apology Unavailable
+            Surprise Link Unavailable
           </h2>
           <p className="text-gray-600 text-sm leading-relaxed mb-6">
-            This personalized apology page is either inactive, has expired, or the link address is incorrect.
+            This personalized surprise page is either inactive, has expired, or the link address is incorrect.
           </p>
           <a
             href="/"

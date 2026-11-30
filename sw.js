@@ -1,5 +1,5 @@
-// CodeWithAbby Admin Service Worker
-const CACHE_NAME = 'abby-admin-v1';
+// CodeWithAbby Admin Service Worker & Background Order Monitor v2
+const CACHE_NAME = 'abby-admin-v2';
 const STATIC_ASSETS = [
   '/',
   '/admin',
@@ -9,6 +9,9 @@ const STATIC_ASSETS = [
   '/icon-192.png',
   '/icon-512.png'
 ];
+
+const SUPABASE_URL = 'https://jbgygpuoiqgfklqorrns.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_bVu5Htub3D0BrWW4f8yvYA_xPUNMgtQ';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -24,7 +27,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME) {
+          if (key !== CACHE_NAME && key !== 'abby-admin-background-sync') {
             return caches.delete(key);
           }
         })
@@ -33,16 +36,111 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Cache-first / Network fallback for static assets
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+
+  // Do not intercept Supabase API requests in SW
+  if (url.origin.includes('supabase.co')) {
+    return;
+  }
+
   event.respondWith(
     fetch(event.request).catch(() => caches.match(event.request))
   );
 });
 
-// Handle notification clicks - open or focus admin panel
+// Background Order Checker Function
+async function checkNewOrdersInBackground() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/personalized_links?select=id,slug,custom_data,created_at&order=created_at.desc&limit=5`, {
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`
+      }
+    });
+
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!Array.isArray(data)) return;
+
+    const cache = await caches.open('abby-admin-background-sync');
+    const cachedResp = await cache.match('/last-known-order-id');
+    const lastId = cachedResp ? await cachedResp.text() : null;
+
+    const orders = data.filter((item) => Boolean(item.custom_data?.is_order));
+    if (orders.length > 0) {
+      const topOrder = orders[0];
+      // Only alert if we already had a baseline order and this is a genuinely new one
+      if (lastId && topOrder.id !== lastId) {
+        const custom = topOrder.custom_data || {};
+        const cName = custom.customerName || "Client";
+        const tName = custom.templateName || "Personalized Website";
+        const rName = custom.receiverName || "Special Someone";
+        const ordId = custom.orderId || topOrder.slug.replace("order-", "").toUpperCase();
+
+        await self.registration.showNotification(`🔔 Naya Order Aaya! #${ordId}`, {
+          body: `${cName} ne ${tName} order kiya for ${rName}!`,
+          icon: '/icon-192.png',
+          badge: '/icon-192.png',
+          vibrate: [300, 150, 300, 150, 300],
+          requireInteraction: true,
+          data: { url: '/admin' },
+          tag: topOrder.id
+        });
+      }
+
+      await cache.put('/last-known-order-id', new Response(topOrder.id));
+    }
+  } catch (err) {
+    console.warn('[SW Background Sync] Error:', err);
+  }
+}
+
+// Background Sync Listeners
+self.addEventListener('periodicsync', (event) => {
+  if (event.tag === 'check-orders') {
+    event.waitUntil(checkNewOrdersInBackground());
+  }
+});
+
+self.addEventListener('sync', (event) => {
+  if (event.tag === 'check-orders') {
+    event.waitUntil(checkNewOrdersInBackground());
+  }
+});
+
+// Push Notification Listener (Web Push)
+self.addEventListener('push', (event) => {
+  let data = {};
+  if (event.data) {
+    try {
+      data = event.data.json();
+    } catch (e) {
+      data = { title: '🔔 Naya Order Aaya!', body: event.data.text() };
+    }
+  }
+
+  const title = data.title || '🔔 Naya Order Aaya!';
+  const options = {
+    body: data.body || 'Client placed a new personalized website order!',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    vibrate: [300, 150, 300, 150, 300],
+    data: { url: data.url || '/admin' },
+    requireInteraction: true,
+    tag: data.tag || 'order-alert'
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+// Handle notification click: Focus or open Admin Panel
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const targetUrl = event.notification.data?.url || '/admin';
+
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
@@ -51,8 +149,13 @@ self.addEventListener('notificationclick', (event) => {
         }
       }
       if (clients.openWindow) {
-        return clients.openWindow('/admin');
+        return clients.openWindow(targetUrl);
       }
     })
   );
 });
+
+// Background Watcher Interval while worker is running
+setInterval(() => {
+  checkNewOrdersInBackground();
+}, 25000);

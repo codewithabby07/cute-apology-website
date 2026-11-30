@@ -125,12 +125,92 @@ export function generateRandomSlug(length = 8) {
   return slug;
 }
 
+// In-Memory Shared Cache & Request Deduplication
+let recordsCache = null;
+let lastFetchTime = 0;
+let inFlightFetch = null;
+const CACHE_TTL_MS = 6000; // 6 seconds memory cache
+
+export function invalidatePlatformCache() {
+  recordsCache = null;
+  lastFetchTime = 0;
+}
+
+async function fetchAllRecordsCached(force = false) {
+  const now = Date.now();
+  if (!force && recordsCache && (now - lastFetchTime < CACHE_TTL_MS)) {
+    return recordsCache;
+  }
+  if (inFlightFetch) {
+    return inFlightFetch;
+  }
+
+  inFlightFetch = (async () => {
+    let all = [];
+    if (isConfigured && supabase) {
+      try {
+        const { data, error } = await supabase
+          .from("personalized_links")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (!error && data) {
+          saveStoredLinks(data);
+          all = data;
+        }
+      } catch (err) {
+        console.warn("Supabase fetch failed, falling back to local storage cache:", err);
+      }
+    }
+
+    if (all.length === 0) {
+      all = getStoredLinks();
+    }
+
+    recordsCache = all;
+    lastFetchTime = Date.now();
+    inFlightFetch = null;
+    return all;
+  })();
+
+  return inFlightFetch;
+}
+
 // ==============================================================================
 // UNIFIED PLATFORM API (Transparently switches between Supabase & Local Mode)
 // ==============================================================================
 
 export const platformApi = {
   isLive: isConfigured,
+
+  // --- Realtime Order Updates Subscription ---
+  subscribeToOrders(onNewOrder) {
+    if (!isConfigured || !supabase) return () => {};
+
+    try {
+      const channel = supabase
+        .channel("realtime-client-orders")
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "personalized_links" },
+          (payload) => {
+            invalidatePlatformCache();
+            if (payload && payload.new && payload.new.custom_data?.is_order) {
+              onNewOrder(payload.new);
+            }
+          }
+        )
+        .subscribe();
+
+      return () => {
+        try {
+          supabase.removeChannel(channel);
+        } catch (e) {}
+      };
+    } catch (e) {
+      return () => {};
+    }
+  },
 
   // --- Auth Methods ---
   async getSession() {
@@ -254,59 +334,19 @@ export const platformApi = {
   },
 
   // --- Admin Link Operations ---
-  async listAllLinks() {
-    let all = [];
-    if (isConfigured && supabase) {
-      try {
-        const { data, error } = await supabase
-          .from("personalized_links")
-          .select("*")
-          .order("created_at", { ascending: false });
-
-        if (!error && data) {
-          saveStoredLinks(data);
-          all = data;
-        }
-      } catch (err) {
-        console.warn("Supabase fetch failed, falling back to local storage cache:", err);
-      }
-    }
-
-    if (all.length === 0) {
-      all = getStoredLinks();
-    }
-
-    // Filter out client orders from personalized client links list
+  async listAllLinks(force = false) {
+    const all = await fetchAllRecordsCached(force);
     return all.filter(l => !l.custom_data?.is_order).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   },
 
   // --- Client Orders Management ---
-  async listAllOrders() {
-    let all = [];
-    if (isConfigured && supabase) {
-      try {
-        const { data, error } = await supabase
-          .from("personalized_links")
-          .select("*")
-          .order("created_at", { ascending: false });
-
-        if (!error && data) {
-          saveStoredLinks(data);
-          all = data;
-        }
-      } catch (err) {
-        console.warn("Supabase fetch orders failed:", err);
-      }
-    }
-
-    if (all.length === 0) {
-      all = getStoredLinks();
-    }
-
+  async listAllOrders(force = false) {
+    const all = await fetchAllRecordsCached(force);
     return all.filter(l => Boolean(l.custom_data?.is_order)).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   },
 
   async updateOrderStatus(idOrSlug, newStatus) {
+    invalidatePlatformCache();
     if (isConfigured && supabase) {
       try {
         const { data: current } = await supabase
@@ -344,6 +384,7 @@ export const platformApi = {
   },
 
   async createPersonalizedLink({ templateId, senderName, receiverName, customSlug, customData }) {
+    invalidatePlatformCache();
     if (!senderName || !senderName.trim()) throw new Error("Sender name is required.");
     if (!receiverName || !receiverName.trim()) throw new Error("Receiver name is required.");
 
@@ -409,6 +450,7 @@ export const platformApi = {
   },
 
   async updateLink(id, updates) {
+    invalidatePlatformCache();
     let updatedCloud = null;
     if (isConfigured && supabase) {
       try {
@@ -453,6 +495,7 @@ export const platformApi = {
   },
 
   async deleteLink(id) {
+    invalidatePlatformCache();
     if (isConfigured && supabase) {
       try {
         await supabase
