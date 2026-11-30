@@ -321,6 +321,11 @@ export default function AdminDashboard({ session, onLogout }) {
 
   // QR Code Modal State
   const [qrModalLink, setQrModalLink] = useState(null);
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.__setQrModalLink = setQrModalLink;
+    }
+  }, []);
 
   // Edit Modal State
   const [editingLink, setEditingLink] = useState(null);
@@ -783,11 +788,12 @@ export default function AdminDashboard({ session, onLogout }) {
   // Helper to construct short clean link URL
   const getShareableUrl = (linkItem) => {
     if (!linkItem) return "";
+    if (linkItem.url) return linkItem.url;
     const origin =
       typeof window !== "undefined"
         ? window.location.origin
         : "https://blissful-fermi-sigma.vercel.app";
-    return `${origin}/p/${linkItem.slug}`;
+    return linkItem.slug ? `${origin}/p/${linkItem.slug}` : origin;
   };
 
   const handleCopy = (linkItem) => {
@@ -1913,6 +1919,26 @@ export default function AdminDashboard({ session, onLogout }) {
                               className="px-3 py-1.5 rounded-full border font-semibold flex items-center gap-1 transition text-xs cursor-pointer active:scale-95"
                             >
                               <Copy className="w-3.5 h-3.5" /> Copy
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setQrModalLink({
+                                receiver_name: receiverName,
+                                sender_name: customerName,
+                                slug: ord.link_slug,
+                                title: custom.templateName || tpl.name,
+                                url: liveUrl
+                              })}
+                              style={{
+                                backgroundColor: darkMode ? "#ffffff" : "#ffffff",
+                                borderColor: darkMode ? "rgba(255,255,255,0.85)" : "#fbcfe8",
+                                color: darkMode ? "#e11d48" : "#be185d"
+                              }}
+                              className="px-3 py-1.5 rounded-full border font-semibold flex items-center gap-1 transition text-xs cursor-pointer active:scale-95"
+                              title="Generate Romantic Heart QR Gift Card"
+                            >
+                              <Heart className="w-3.5 h-3.5 fill-current text-rose-500" /> QR Card
                             </button>
                           </div>
                         </div>
