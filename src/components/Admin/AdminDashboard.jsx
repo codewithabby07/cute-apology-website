@@ -915,11 +915,11 @@ export default function AdminDashboard({ session, onLogout }) {
 
   const glassCardStyle = darkMode
     ? {
-        backgroundColor: "rgba(56, 14, 24, 0.72)",
-        borderColor: "rgba(255, 180, 195, 0.18)",
-        backdropFilter: "blur(32px) saturate(180%)",
-        WebkitBackdropFilter: "blur(32px) saturate(180%)",
-        boxShadow: "0 12px 40px rgba(40, 5, 15, 0.45), inset 0 1px 0 rgba(255, 200, 210, 0.14)",
+        backgroundColor: "rgba(159, 18, 57, 0.52)",
+        borderColor: "rgba(255, 220, 230, 0.28)",
+        backdropFilter: "blur(32px) saturate(190%)",
+        WebkitBackdropFilter: "blur(32px) saturate(190%)",
+        boxShadow: "0 12px 40px rgba(136, 19, 55, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.28)",
         borderRadius: "24px"
       }
     : {
@@ -933,8 +933,8 @@ export default function AdminDashboard({ session, onLogout }) {
 
   const subPanelStyle = darkMode
     ? {
-        backgroundColor: "rgba(255, 190, 200, 0.06)",
-        borderColor: "rgba(255, 190, 200, 0.12)",
+        backgroundColor: "rgba(255, 255, 255, 0.12)",
+        borderColor: "rgba(255, 220, 230, 0.2)",
         borderRadius: "16px"
       }
     : {
@@ -957,9 +957,9 @@ export default function AdminDashboard({ session, onLogout }) {
       style={
         darkMode
           ? {
-              backgroundColor: "#1f080e",
+              backgroundColor: "#7c1328",
               backgroundImage:
-                "radial-gradient(circle at 12% 0%, rgba(216, 75, 90, 0.38) 0%, transparent 48%), radial-gradient(circle at 88% 12%, rgba(249, 115, 22, 0.22) 0%, transparent 45%), radial-gradient(circle at 50% 100%, rgba(159, 18, 57, 0.28) 0%, transparent 55%)"
+                "radial-gradient(circle at 12% 0%, rgba(244, 63, 94, 0.65) 0%, transparent 52%), radial-gradient(circle at 88% 12%, rgba(251, 146, 60, 0.45) 0%, transparent 48%), radial-gradient(circle at 50% 100%, rgba(225, 29, 72, 0.5) 0%, transparent 55%)"
             }
           : {
               backgroundColor: "#f2f2f7",
@@ -974,11 +974,11 @@ export default function AdminDashboard({ session, onLogout }) {
         style={
           darkMode
             ? {
-                backgroundColor: "rgba(42, 10, 18, 0.80)",
-                borderColor: "rgba(255, 180, 195, 0.14)",
-                backdropFilter: "blur(32px) saturate(180%)",
-                WebkitBackdropFilter: "blur(32px) saturate(180%)",
-                boxShadow: "0 4px 24px rgba(30, 4, 10, 0.35)"
+                backgroundColor: "rgba(136, 19, 55, 0.72)",
+                borderColor: "rgba(255, 220, 230, 0.24)",
+                backdropFilter: "blur(32px) saturate(190%)",
+                WebkitBackdropFilter: "blur(32px) saturate(190%)",
+                boxShadow: "0 4px 24px rgba(110, 15, 45, 0.35)"
               }
             : {
                 backgroundColor: "rgba(255, 255, 255, 0.72)",
@@ -1371,12 +1371,12 @@ export default function AdminDashboard({ session, onLogout }) {
         <div
           className="p-1.5 flex items-center gap-1 overflow-x-auto border"
           style={{
-            backgroundColor: darkMode ? "rgba(50, 12, 22, 0.82)" : "rgba(255, 255, 255, 0.55)",
-            borderColor: darkMode ? "rgba(255, 180, 195, 0.16)" : "rgba(255, 255, 255, 0.75)",
+            backgroundColor: darkMode ? "rgba(136, 19, 55, 0.70)" : "rgba(255, 255, 255, 0.55)",
+            borderColor: darkMode ? "rgba(255, 220, 230, 0.25)" : "rgba(255, 255, 255, 0.75)",
             borderRadius: "20px",
             backdropFilter: "blur(28px) saturate(180%)",
             WebkitBackdropFilter: "blur(28px) saturate(180%)",
-            boxShadow: darkMode ? "0 4px 20px rgba(40,5,15,0.35)" : "0 4px 16px rgba(0,0,0,0.04)"
+            boxShadow: darkMode ? "0 4px 20px rgba(110, 15, 45, 0.3)" : "0 4px 16px rgba(0,0,0,0.04)"
           }}
         >
           {[
@@ -1393,9 +1393,9 @@ export default function AdminDashboard({ session, onLogout }) {
                 onClick={() => setActiveTab(tab.id)}
                 style={{
                   borderRadius: "14px",
-                  backgroundColor: isActive ? (darkMode ? "rgba(190, 24, 60, 0.78)" : "#ffffff") : "transparent",
-                  color: isActive ? (darkMode ? "#ffffff" : "#111827") : darkMode ? "#fda4af" : "#4b5563",
-                  boxShadow: isActive ? (darkMode ? "0 2px 12px rgba(216,75,90,0.4), inset 0 1px 0 rgba(255,255,255,0.18)" : "0 2px 8px rgba(0,0,0,0.06)") : "none"
+                  backgroundColor: isActive ? (darkMode ? "rgba(225, 29, 72, 0.9)" : "#ffffff") : "transparent",
+                  color: isActive ? (darkMode ? "#ffffff" : "#111827") : darkMode ? "#fecdd3" : "#4b5563",
+                  boxShadow: isActive ? (darkMode ? "0 2px 14px rgba(225,29,72,0.45), inset 0 1px 0 rgba(255,255,255,0.3)" : "0 2px 8px rgba(0,0,0,0.06)") : "none"
                 }}
                 className="px-4 py-2 text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-2 whitespace-nowrap cursor-pointer active:scale-[0.98]"
               >
