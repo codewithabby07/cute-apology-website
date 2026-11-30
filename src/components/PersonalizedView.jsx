@@ -96,6 +96,55 @@ export default function PersonalizedView({ slug }) {
 
   // Retrieve the registered template
   const template = getTemplate(linkData.template_id);
+
+  // If this template is an independent Vercel deployment, render embedded clean iframe
+  if (template && template.liveUrl) {
+    const customDataPayload = {
+      receiverName: linkData.receiver_name,
+      senderName: linkData.sender_name,
+      starName: linkData.custom_data?.starName || linkData.receiver_name,
+      directorName: linkData.custom_data?.directorName || linkData.sender_name,
+      birthdayPersonName: linkData.custom_data?.birthdayPersonName || linkData.receiver_name,
+      ...(linkData.custom_data || {})
+    };
+
+    const qParams = new URLSearchParams();
+    qParams.set("agy_data", JSON.stringify(customDataPayload));
+    Object.keys(customDataPayload).forEach((k) => {
+      if (customDataPayload[k] !== undefined && customDataPayload[k] !== null) {
+        qParams.set(k, String(customDataPayload[k]));
+      }
+    });
+
+    const iframeUrl = `${template.liveUrl}?${qParams.toString()}`;
+
+    const sendDataToIframe = (iframeEl) => {
+      if (!iframeEl || !iframeEl.contentWindow) return;
+      const msg = { type: "AGY_INIT_DATA", payload: customDataPayload };
+      try {
+        iframeEl.contentWindow.postMessage(msg, "*");
+      } catch (e) {}
+    };
+
+    return (
+      <div className="w-full h-screen overflow-hidden bg-black">
+        <iframe
+          src={iframeUrl}
+          title={template.name}
+          className="w-full h-full border-0"
+          allow="autoplay; camera; microphone"
+          onLoad={(e) => {
+            const el = e.target;
+            sendDataToIframe(el);
+            setTimeout(() => sendDataToIframe(el), 300);
+            setTimeout(() => sendDataToIframe(el), 800);
+            setTimeout(() => sendDataToIframe(el), 1800);
+          }}
+        />
+      </div>
+    );
+  }
+
   const TemplateComponent = template ? template.component : null;
 
   if (!TemplateComponent) {

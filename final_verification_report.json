@@ -1,0 +1,27 @@
+{
+  "testA": {
+    "name": "Test A — Name Customization",
+    "passed": true,
+    "details": "Link test-a-mvxpqgcz correctly delivered \"Test User 123\" to Birthday Premiere template DOM and persisted across full page refresh."
+  },
+  "testB": {
+    "name": "Test B — Date Customization",
+    "passed": true,
+    "details": "Template badge correctly rendered updated date \"25 December 2026\" on slug test-b-mvxpqnom and persisted after refresh."
+  },
+  "testC": {
+    "name": "Test C — Link Isolation",
+    "passed": true,
+    "details": "Link test-c1-mvxpqrim exclusively contained \"Star Alpha mvxp\" without contamination; Link test-c2-mvxpqrim exclusively contained \"Star Beta mvxp\" without contamination. Complete isolation verified."
+  },
+  "testD": {
+    "name": "Test D — Cross-Device Synchronization",
+    "passed": true,
+    "details": "Laptop link (laptop-link-mvxpr3vq) synced immediately to Mobile view; Mobile link (mobile-link-mvxpr3vq) synced immediately to Laptop view from shared Supabase database."
+  },
+  "testE": {
+    "name": "Test E — Interactions & Overlays",
+    "passed": true,
+    "details": "All template interactions verified: cute-website-v2 unlocked with custom pass (\"hog\"), flip cards active with .opened state, watermark badge unblocked at top z-index, 0 runtime JS errors."
+  }
+}

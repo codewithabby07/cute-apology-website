@@ -5,19 +5,28 @@ import React from "react";
  * Wraps the Cutiepage Birthday Wish v2 engine with full dynamic personalization
  */
 export default function BirthdayWish({ senderName, receiverName, customData }) {
-  const name = receiverName || "Favourite Person";
-  const from = senderName || "Someone Special";
-  const age = (customData && customData.age) || "20";
-  const date = (customData && customData.birthdayDate) || "28 September";
+  const name = receiverName || "Srishti";
+  const from = senderName || "Yashi";
+  const age = (customData && customData.age) || "16";
+  const date = (customData && customData.birthdayDate) || "29 November";
 
-  const queryParams = new URLSearchParams({
-    name: name,
-    from: from,
-    age: age,
-    date: date
-  }).toString();
+  const allData = {
+    name,
+    from,
+    age,
+    date,
+    ...(customData || {})
+  };
 
-  const iframeSrc = `/birthday-wish-template/index.html?${queryParams}`;
+  const queryParams = new URLSearchParams();
+  queryParams.set("agy_data", JSON.stringify(allData));
+  Object.keys(allData).forEach((k) => {
+    if (allData[k] !== undefined && allData[k] !== null) {
+      queryParams.set(k, String(allData[k]));
+    }
+  });
+
+  const iframeSrc = `/birthday-wish-template/index.html?${queryParams.toString()}`;
 
   return (
     <div className="relative w-full min-h-screen bg-[#fff4e3] overflow-hidden">

@@ -1,0 +1,27 @@
+{
+  "testA": {
+    "name": "Test A — Name Customization",
+    "passed": false,
+    "details": ""
+  },
+  "testB": {
+    "name": "Test B — Date Customization",
+    "passed": false,
+    "details": ""
+  },
+  "testC": {
+    "name": "Test C — Link Isolation",
+    "passed": false,
+    "details": ""
+  },
+  "testD": {
+    "name": "Test D — Cross-Device Synchronization",
+    "passed": false,
+    "details": ""
+  },
+  "testE": {
+    "name": "Test E — Interactions & Overlays",
+    "passed": false,
+    "details": ""
+  }
+}

@@ -66,20 +66,46 @@ const INITIAL_LINKS = [
     views_count: 5,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
+  },
+  {
+    id: "link-init-4",
+    slug: "srishti-16th-bday",
+    template_id: "birthday-wish",
+    sender_name: "Yashi",
+    receiver_name: "Srishti",
+    custom_data: {
+      age: "16",
+      birthdayDate: "29 November",
+      stat1Title: "Days you were the main character",
+      stat1Value: "365",
+      stat1Sub: "no breaks. no notes.",
+      stat2Title: "Your top mood this year",
+      stat2Value: "Iconic",
+      stat2Sub: "runner-up: hungry",
+      letter: `To my sweetest Srishti,\n\nHappiest birthday, my little sunshine! ♡\n\nSo, it's your day again, and I hope you know how special this day is, not just because it's your birthday, but because the world got someone as beautiful-hearted as you on this day.\n\nAnother year, another chapter of your life, another collection of memories waiting to be made. I wish I could wrap all the happiness, love and little miracles of this world into one gift and give it to you.\n\nMay this new chapter be gentle with you. May it bring you peaceful mornings, unexpected reasons to smile, beautiful friendships and dreams that slowly turn into reality.\n\nI hope you laugh a little louder, smile a little brighter, believe in yourself a little more and find happiness even in the smallest things.\n\nToday, I just want you to feel loved, appreciated and celebrated because someone as precious as you deserves nothing less. 🤍`,
+      photo: "/birthday-wish-template/assets/photos/srishti.jpg"
+    },
+    is_active: true,
+    views_count: 1,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
   }
 ];
 
 function getStoredLinks() {
-  if (typeof window === "undefined") return INITIAL_LINKS;
+  if (typeof window === "undefined") return isConfigured ? [] : INITIAL_LINKS;
   try {
     const raw = localStorage.getItem(STORAGE_KEY_LINKS);
     if (!raw) {
-      localStorage.setItem(STORAGE_KEY_LINKS, JSON.stringify(INITIAL_LINKS));
-      return INITIAL_LINKS;
+      if (!isConfigured) {
+        localStorage.setItem(STORAGE_KEY_LINKS, JSON.stringify(INITIAL_LINKS));
+        return INITIAL_LINKS;
+      }
+      return [];
     }
     return JSON.parse(raw);
   } catch (e) {
-    return INITIAL_LINKS;
+    return isConfigured ? [] : INITIAL_LINKS;
   }
 }
 
@@ -212,7 +238,6 @@ export const platformApi = {
 
   // --- Admin Link Operations ---
   async listAllLinks() {
-    let cloudLinks = [];
     if (isConfigured && supabase) {
       try {
         const { data, error } = await supabase
@@ -220,15 +245,16 @@ export const platformApi = {
           .select("*")
           .order("created_at", { ascending: false });
 
-        if (!error && data) cloudLinks = data;
-      } catch (err) {}
+        if (!error && data) {
+          saveStoredLinks(data);
+          return data;
+        }
+      } catch (err) {
+        console.warn("Supabase fetch failed, falling back to local storage cache:", err);
+      }
     }
 
-    const localLinks = getStoredLinks().sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-    const map = new Map();
-    for (const l of cloudLinks) map.set(l.slug, l);
-    for (const l of localLinks) map.set(l.slug, l);
-    return Array.from(map.values());
+    return getStoredLinks().sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   },
 
   async createPersonalizedLink({ templateId, senderName, receiverName, customSlug, customData }) {
@@ -257,12 +283,15 @@ export const platformApi = {
           .single();
 
         if (!error && data) {
+          const current = getStoredLinks();
+          current.unshift(data);
+          saveStoredLinks(current);
           return data;
         }
         if (error && error.code === "23505") {
           throw new Error("A link with this slug already exists. Please choose a unique custom slug or leave blank.");
         }
-        console.warn("Supabase insert error (e.g. RLS policy), falling back to local store:", error);
+        console.warn("Supabase insert error, falling back to local store:", error);
       } catch (err) {
         if (err.message && err.message.includes("already exists")) throw err;
         console.warn("Supabase create error, fallback to local:", err);
@@ -307,7 +336,18 @@ export const platformApi = {
           .select()
           .single();
 
-        if (!error && data) updatedCloud = data;
+        if (!error && data) {
+          updatedCloud = data;
+          const links = getStoredLinks();
+          const index = links.findIndex(l => l.id === id || l.slug === id);
+          if (index !== -1) {
+            links[index] = data;
+          } else {
+            links.unshift(data);
+          }
+          saveStoredLinks(links);
+          return data;
+        }
       } catch (err) {}
     }
 

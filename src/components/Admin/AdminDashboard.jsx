@@ -1,6 +1,8 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { platformApi, isConfigured } from "../../lib/supabase.js";
-import { getAllTemplates } from "../../registry/index.js";
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { platformApi } from "../../lib/supabase.js";
+import { getAllTemplates, getTemplate } from "../../registry/index.js";
+import { codeWithAbbyLogo } from "../../logoData.js";
+import QrCardModal from "./QrCardModal.jsx";
 import {
   Link as LinkIcon,
   Copy,
@@ -20,45 +22,79 @@ import {
   Globe,
   CheckCircle2,
   XCircle,
-  AlertCircle
+  AlertCircle,
+  ChevronDown,
+  QrCode,
+  Share2
 } from "lucide-react";
 
 export default function AdminDashboard({ session, onLogout }) {
   const [links, setLinks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("links"); // "links" | "create" | "templates"
-  
-  // Search & Filters
+
+  // Templates
+  const templates = useMemo(() => getAllTemplates(), []);
+
+  // Filter & Search
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all"); // "all" | "active" | "inactive"
+  const [statusFilter, setStatusFilter] = useState("all");
+  // Single selected template for tab view (shows "all" or ONE template's links at a time)
+  const [currentViewTemplate, setCurrentViewTemplate] = useState("all");
+  const [templateDropdownOpen, setTemplateDropdownOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setTemplateDropdownOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   // Creation Form State
   const [selectedTemplate, setSelectedTemplate] = useState("birthday-wish");
-  const [senderName, setSenderName] = useState("");
-  const [receiverName, setReceiverName] = useState("");
   const [customSlug, setCustomSlug] = useState("");
-  const [age, setAge] = useState("20");
-  const [birthdayDate, setBirthdayDate] = useState("28 September");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
   const [createdLinkResult, setCreatedLinkResult] = useState(null);
   const [copiedSlug, setCopiedSlug] = useState("");
 
+  // Dynamic template fields for create form
+  const [dynamicFormData, setDynamicFormData] = useState({});
+
+  const activeTemplateObj = useMemo(() => {
+    return getTemplate(selectedTemplate);
+  }, [selectedTemplate]);
+
+  useEffect(() => {
+    if (activeTemplateObj && activeTemplateObj.defaultData) {
+      setDynamicFormData({ ...activeTemplateObj.defaultData });
+    } else {
+      setDynamicFormData({ senderName: "", receiverName: "" });
+    }
+  }, [selectedTemplate, activeTemplateObj]);
+
+  const handleDynamicFieldChange = (key, val) => {
+    setDynamicFormData((prev) => ({ ...prev, [key]: val }));
+  };
+
+  // QR Code Modal State
+  const [qrModalLink, setQrModalLink] = useState(null);
+
   // Edit Modal State
   const [editingLink, setEditingLink] = useState(null);
-  const [editSender, setEditSender] = useState("");
-  const [editReceiver, setEditReceiver] = useState("");
-  const [editAge, setEditAge] = useState("20");
-  const [editBirthdayDate, setEditBirthdayDate] = useState("28 September");
+  const [editFormData, setEditFormData] = useState({});
   const [savingEdit, setSavingEdit] = useState(false);
 
   // Delete Confirmation Modal State
   const [deletingLink, setDeletingLink] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  const templates = useMemo(() => getAllTemplates(), []);
-
-  // Load links from API
+  // Load links from Supabase
   const refreshLinks = async () => {
     try {
       setLoading(true);
@@ -75,7 +111,7 @@ export default function AdminDashboard({ session, onLogout }) {
     refreshLinks();
   }, []);
 
-  // Compute Metrics
+  // Top Metrics (Simple & Clean: Total Templates, Total Links, Active, Views)
   const metrics = useMemo(() => {
     const totalTemplates = templates.length;
     const totalLinks = links.length;
@@ -85,16 +121,19 @@ export default function AdminDashboard({ session, onLogout }) {
     return { totalTemplates, totalLinks, activeLinks, inactiveLinks, totalViews };
   }, [templates, links]);
 
-  // Filtered links
-  const filteredLinks = useMemo(() => {
+  // Filter links for ONLY the currently selected template tab
+  const currentTemplateLinks = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
     return links.filter((item) => {
-      const q = searchQuery.toLowerCase().trim();
+      // Must match the currently selected template tab or "all"
+      const matchTemplate = currentViewTemplate === "all" || item.template_id === currentViewTemplate;
+      if (!matchTemplate) return false;
+
       const matchSearch =
         !q ||
         item.slug.toLowerCase().includes(q) ||
-        item.sender_name.toLowerCase().includes(q) ||
-        item.receiver_name.toLowerCase().includes(q) ||
-        item.template_id.toLowerCase().includes(q);
+        (item.sender_name && item.sender_name.toLowerCase().includes(q)) ||
+        (item.receiver_name && item.receiver_name.toLowerCase().includes(q));
 
       const matchStatus =
         statusFilter === "all" ||
@@ -103,321 +142,419 @@ export default function AdminDashboard({ session, onLogout }) {
 
       return matchSearch && matchStatus;
     });
-  }, [links, searchQuery, statusFilter]);
+  }, [links, currentViewTemplate, searchQuery, statusFilter]);
+
+  // Helper to construct short clean link URL
+  const getShareableUrl = (linkItem) => {
+    if (!linkItem) return "";
+    const origin =
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "https://blissful-fermi-sigma.vercel.app";
+    return `${origin}/p/${linkItem.slug}`;
+  };
+
+  const handleCopy = (linkItem) => {
+    const url = getShareableUrl(linkItem);
+    navigator.clipboard.writeText(url);
+    setCopiedSlug(linkItem.slug);
+    setTimeout(() => setCopiedSlug(""), 2000);
+  };
+
+  const handleWhatsAppShare = (linkItem) => {
+    const url = getShareableUrl(linkItem);
+    const receiver = linkItem.receiver_name || "Special Someone";
+    const text = encodeURIComponent(
+      `Hey ${receiver}! Someone made a special personalized surprise website for you ❤️✨\n\nTap here to open your surprise:\n${url}`
+    );
+    window.open(`https://api.whatsapp.com/send?text=${text}`, "_blank");
+  };
 
   // Handle Create Link
   const handleCreateLink = async (e) => {
     e.preventDefault();
     setCreateError("");
-    if (!senderName.trim() || !receiverName.trim()) {
-      setCreateError("Please enter both sender and receiver names.");
+
+    const sender =
+      dynamicFormData.senderName ||
+      dynamicFormData.directorName ||
+      "Sender";
+    const receiver =
+      dynamicFormData.receiverName ||
+      dynamicFormData.starName ||
+      dynamicFormData.birthdayPersonName ||
+      "Recipient";
+
+    if (!receiver.trim()) {
+      setCreateError("Please enter recipient name.");
       return;
     }
 
     setCreating(true);
     try {
-      const customData = selectedTemplate === "birthday-wish" ? {
-        age: age.trim() || "20",
-        birthdayDate: birthdayDate.trim() || "28 September"
-      } : {};
-
-      const created = await platformApi.createPersonalizedLink({
+      const slugToUse = customSlug.trim() || undefined;
+      const result = await platformApi.createPersonalizedLink({
+        customSlug: slugToUse,
+        senderName: sender.trim(),
+        receiverName: receiver.trim(),
         templateId: selectedTemplate,
-        senderName: senderName.trim(),
-        receiverName: receiverName.trim(),
-        customSlug: customSlug.trim(),
-        customData
+        customData: dynamicFormData
       });
 
-      setCreatedLinkResult(created);
-      setSenderName("");
-      setReceiverName("");
+      setCreatedLinkResult(result);
       setCustomSlug("");
-      setCreating(false);
-      refreshLinks();
+      await refreshLinks();
     } catch (err) {
+      console.error("Failed to generate link:", err);
+      setCreateError(err.message || "Could not generate link. Please try again.");
+    } finally {
       setCreating(false);
-      setCreateError(err.message || "Failed to create link");
     }
   };
 
-  // Toggle active status
-  const handleToggleActive = async (link) => {
-    try {
-      const updated = await platformApi.updateLink(link.id, {
-        is_active: !link.is_active
-      });
-      setLinks((prev) => prev.map((l) => (l.id === link.id ? updated : l)));
-    } catch (err) {
-      alert("Failed to toggle status: " + err.message);
-    }
+  // Handle Edit Link
+  const handleOpenEdit = (link) => {
+    setEditingLink(link);
+    setEditFormData({
+      sender_name: link.sender_name || "",
+      receiver_name: link.receiver_name || "",
+      ...(link.custom_data || {})
+    });
   };
 
-  // Save Edit Link
   const handleSaveEdit = async (e) => {
     e.preventDefault();
     if (!editingLink) return;
-    if (!editSender.trim() || !editReceiver.trim()) {
-      alert("Sender and receiver names cannot be empty.");
-      return;
-    }
+
     setSavingEdit(true);
     try {
-      const updates = {
-        sender_name: editSender.trim(),
-        receiver_name: editReceiver.trim()
-      };
-      if (editingLink.template_id === "birthday-wish") {
-        updates.custom_data = {
-          ...(editingLink.custom_data || {}),
-          age: editAge.trim() || "20",
-          birthdayDate: editBirthdayDate.trim() || "28 September"
-        };
-      }
-      const updated = await platformApi.updateLink(editingLink.id, updates);
-      setLinks((prev) => prev.map((l) => (l.id === editingLink.id ? updated : l)));
-      setSavingEdit(false);
+      await platformApi.updateLink(editingLink.id, {
+        sender_name: editFormData.sender_name || editFormData.senderName || "Sender",
+        receiver_name: editFormData.receiver_name || editFormData.receiverName || "Receiver",
+        custom_data: editFormData
+      });
+
       setEditingLink(null);
+      await refreshLinks();
     } catch (err) {
+      console.error("Error updating link:", err);
+      alert("Failed to update link. Try again.");
+    } finally {
       setSavingEdit(false);
-      alert("Failed to save changes: " + err.message);
     }
   };
 
-  // Delete Link
+  // Handle Toggle Active Status
+  const handleToggleActive = async (link) => {
+    try {
+      await platformApi.updateLink(link.id, {
+        is_active: !link.is_active
+      });
+      await refreshLinks();
+    } catch (err) {
+      console.error("Error toggling link status:", err);
+    }
+  };
+
+  // Handle Delete Link
   const handleDeleteConfirm = async () => {
     if (!deletingLink) return;
     setDeleting(true);
     try {
       await platformApi.deleteLink(deletingLink.id);
-      setLinks((prev) => prev.filter((l) => l.id !== deletingLink.id));
-      setDeleting(false);
       setDeletingLink(null);
+      await refreshLinks();
     } catch (err) {
+      console.error("Error deleting link:", err);
+      alert("Failed to delete link.");
+    } finally {
       setDeleting(false);
-      alert("Failed to delete link: " + err.message);
     }
   };
 
-  // Copy share URL
-  const getShareableUrl = (slug) => {
-    const origin = typeof window !== "undefined" ? window.location.origin : "";
-    return `${origin}/p/${slug}`;
-  };
-
-  const handleCopy = (slug) => {
-    const url = getShareableUrl(slug);
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(url);
-    }
-    setCopiedSlug(slug);
-    setTimeout(() => {
-      setCopiedSlug("");
-    }, 2500);
-  };
+  const selectedViewTemplateObj =
+    currentViewTemplate === "all"
+      ? { name: "All Templates", id: "all", thumbnailUrl: "/logo.webp" }
+      : getTemplate(currentViewTemplate);
 
   return (
-    <div className="min-h-screen bg-[#FBF5F4] text-gray-800 font-['Montserrat']">
-      {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-[#f1dede] px-4 sm:px-8 py-3.5 flex items-center justify-between">
+    <div className="min-h-screen bg-[#faf6f6] text-gray-800 font-sans pb-16">
+      {/* Top Navbar */}
+      <header className="bg-white/90 backdrop-blur-md border-b border-[#f1dede] sticky top-0 z-40 px-6 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#d84b5a] to-[#EE95BB] flex items-center justify-center text-white shadow-sm font-['Playfair_Display'] font-bold text-lg">
-            C
-          </div>
+          <img
+            src={codeWithAbbyLogo}
+            alt="CodeWithAbby Logo"
+            className="w-10 h-10 rounded-full object-cover shadow-sm border border-orange-200"
+          />
           <div>
-            <h1 className="text-base sm:text-lg font-bold text-gray-900 leading-tight font-['Playfair_Display']">
-              Apology Platform Admin
+            <h1 className="text-base font-bold text-gray-900 leading-tight">
+              CodeWithAbby Admin Panel
             </h1>
-            <div className="flex items-center gap-2 text-xs">
-              {isConfigured ? (
-                <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  Supabase Cloud
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-amber-700 font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                  Local Storage Mode
-                </span>
-              )}
-              <span className="text-gray-300">•</span>
-              <span className="text-gray-500 truncate max-w-[140px] sm:max-w-none">
-                {session?.user?.email || "admin"}
-              </span>
-            </div>
+            <p className="text-xs text-gray-500">Personalized Links & Template Hub</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
-          <a
-            href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition"
-          >
-            <Globe className="w-3.5 h-3.5" /> View Public Site
-          </a>
-          <button
-            onClick={onLogout}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-red-50 hover:text-red-700 text-xs font-semibold text-gray-700 transition"
-            title="Sign Out"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Sign Out</span>
-          </button>
+        {/* User / Sign Out */}
+        <div className="flex items-center gap-3">
+          {onLogout && (
+            <button
+              onClick={onLogout}
+              className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-xl transition"
+              title="Sign Out"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </header>
 
       {/* Main Container */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-8 py-8 space-y-8">
-        {/* KPI Metrics Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#f1dede] shadow-sm">
-            <div className="flex items-center justify-between text-gray-400 mb-2">
-              <span className="text-xs font-semibold tracking-wider uppercase text-gray-500">Templates</span>
-              <Layers className="w-4 h-4 text-[#d84b5a]" />
-            </div>
-            <div className="text-2xl sm:text-3xl font-bold text-gray-900 font-['Playfair_Display']">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+        {/* Top Summary Metrics */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#f1dede] shadow-xs">
+            <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider block">
+              Total Templates
+            </span>
+            <div className="text-xl sm:text-2xl font-bold text-gray-900 mt-1">
               {metrics.totalTemplates}
             </div>
-            <span className="text-[11px] text-gray-500 mt-1 block">Registered designs</span>
+            <span className="text-[11px] text-gray-500 mt-0.5 block">Catalog</span>
           </div>
 
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#f1dede] shadow-sm">
-            <div className="flex items-center justify-between text-gray-400 mb-2">
-              <span className="text-xs font-semibold tracking-wider uppercase text-gray-500">Total Links</span>
-              <LinkIcon className="w-4 h-4 text-[#d84b5a]" />
-            </div>
-            <div className="text-2xl sm:text-3xl font-bold text-gray-900 font-['Playfair_Display']">
+          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#f1dede] shadow-xs">
+            <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider block">
+              Total Links
+            </span>
+            <div className="text-xl sm:text-2xl font-bold text-gray-900 mt-1">
               {metrics.totalLinks}
             </div>
-            <span className="text-[11px] text-gray-500 mt-1 block">Generated for couples</span>
+            <span className="text-[11px] text-gray-500 mt-0.5 block">Generated</span>
           </div>
 
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#f1dede] shadow-sm">
-            <div className="flex items-center justify-between text-gray-400 mb-2">
-              <span className="text-xs font-semibold tracking-wider uppercase text-gray-500">Active</span>
-              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-            </div>
-            <div className="text-2xl sm:text-3xl font-bold text-emerald-600 font-['Playfair_Display']">
+          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#f1dede] shadow-xs">
+            <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider block">
+              Active Links
+            </span>
+            <div className="text-xl sm:text-2xl font-bold text-emerald-600 mt-1">
               {metrics.activeLinks}
             </div>
-            <span className="text-[11px] text-gray-500 mt-1 block">Live & shareable</span>
+            <span className="text-[11px] text-emerald-700 mt-0.5 block font-medium">
+              Live & Accessible
+            </span>
           </div>
 
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#f1dede] shadow-sm">
-            <div className="flex items-center justify-between text-gray-400 mb-2">
-              <span className="text-xs font-semibold tracking-wider uppercase text-gray-500">Inactive</span>
-              <XCircle className="w-4 h-4 text-gray-400" />
-            </div>
-            <div className="text-2xl sm:text-3xl font-bold text-gray-500 font-['Playfair_Display']">
-              {metrics.inactiveLinks}
-            </div>
-            <span className="text-[11px] text-gray-500 mt-1 block">Paused or expired</span>
-          </div>
-
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#f1dede] shadow-sm col-span-2 lg:col-span-1">
-            <div className="flex items-center justify-between text-gray-400 mb-2">
-              <span className="text-xs font-semibold tracking-wider uppercase text-gray-500">Total Views</span>
-              <Eye className="w-4 h-4 text-[#EE95BB]" />
-            </div>
-            <div className="text-2xl sm:text-3xl font-bold text-gray-900 font-['Playfair_Display']">
+          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#f1dede] shadow-xs">
+            <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider block">
+              Total Views
+            </span>
+            <div className="text-xl sm:text-2xl font-bold text-[#d84b5a] mt-1">
               {metrics.totalViews}
             </div>
-            <span className="text-[11px] text-gray-500 mt-1 block">Visits across all links</span>
+            <span className="text-[11px] text-gray-500 mt-0.5 block">Client Visits</span>
           </div>
         </div>
 
-        {/* Tab Navigation */}
-        <div className="flex items-center gap-2 border-b border-[#f1dede] pb-1">
+        {/* Primary Page Navigation Tabs */}
+        <div className="flex border-b border-[#f1dede] gap-4 sm:gap-8">
           <button
             onClick={() => setActiveTab("links")}
-            className={`px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition flex items-center gap-2 ${
+            className={`pb-3 text-sm font-semibold transition border-b-2 flex items-center gap-2 ${
               activeTab === "links"
-                ? "bg-[#d84b5a] text-white shadow-sm"
-                : "text-gray-600 hover:text-gray-900 hover:bg-white"
+                ? "border-[#d84b5a] text-[#d84b5a]"
+                : "border-transparent text-gray-500 hover:text-gray-800"
             }`}
           >
-            <LinkIcon className="w-4 h-4" /> Personalized Links ({links.length})
+            Personalized Links ({links.length})
           </button>
+
           <button
             onClick={() => setActiveTab("create")}
-            className={`px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition flex items-center gap-2 ${
+            className={`pb-3 text-sm font-semibold transition border-b-2 flex items-center gap-2 ${
               activeTab === "create"
-                ? "bg-[#d84b5a] text-white shadow-sm"
-                : "text-gray-600 hover:text-gray-900 hover:bg-white"
+                ? "border-[#d84b5a] text-[#d84b5a]"
+                : "border-transparent text-gray-500 hover:text-gray-800"
             }`}
           >
             <Plus className="w-4 h-4" /> Create New Link
           </button>
+
           <button
             onClick={() => setActiveTab("templates")}
-            className={`px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition flex items-center gap-2 ${
+            className={`pb-3 text-sm font-semibold transition border-b-2 flex items-center gap-2 ${
               activeTab === "templates"
-                ? "bg-[#d84b5a] text-white shadow-sm"
-                : "text-gray-600 hover:text-gray-900 hover:bg-white"
+                ? "border-[#d84b5a] text-[#d84b5a]"
+                : "border-transparent text-gray-500 hover:text-gray-800"
             }`}
           >
-            <Layers className="w-4 h-4" /> Registered Templates ({templates.length})
+            All Templates ({templates.length})
           </button>
         </div>
 
         {/* ============================================================================== */}
-        {/* TAB 1: PERSONALIZED LINKS LIST & MANAGEMENT                                     */}
+        {/* TAB 1: PERSONALIZED LINKS (DROPDOWN WITH ARROW TO CHANGE TEMPLATE)             */}
         {/* ============================================================================== */}
         {activeTab === "links" && (
           <div className="space-y-4">
-            {/* Search & Filter Toolbar */}
-            <div className="bg-white p-4 rounded-2xl border border-[#f1dede] shadow-sm flex flex-col sm:flex-row gap-3 items-center justify-between">
-              <div className="relative w-full sm:w-96">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search sender, receiver, slug..."
-                  className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB] transition"
-                />
+            {/* Header with Compact Template Dropdown Selector */}
+            <div className="bg-white p-4 rounded-2xl border border-[#f1dede] shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              {/* Dropdown Selector */}
+              <div className="relative" ref={dropdownRef}>
+                <button
+                  type="button"
+                  onClick={() => setTemplateDropdownOpen((prev) => !prev)}
+                  className="flex items-center gap-3 bg-gray-50 hover:bg-gray-100/90 border border-gray-200/90 px-3.5 py-2 rounded-2xl transition shadow-2xs group"
+                >
+                  <img
+                    src={selectedViewTemplateObj?.thumbnailUrl}
+                    alt={selectedViewTemplateObj?.name}
+                    className="w-9 h-9 rounded-xl object-cover border border-gray-200"
+                    onError={(e) => {
+                      e.target.style.opacity = "0.7";
+                    }}
+                  />
+                  <div className="text-left">
+                    <div className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
+                      {selectedViewTemplateObj?.name}
+                      <span className="text-[10px] text-gray-400 font-normal">
+                        ({currentTemplateLinks.length} links)
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-gray-500">Click to switch template</span>
+                  </div>
+                  <ChevronDown
+                    className={`w-4 h-4 text-gray-400 group-hover:text-gray-700 ml-1 transition-transform duration-200 ${
+                      templateDropdownOpen ? "rotate-180 text-[#d84b5a]" : ""
+                    }`}
+                  />
+                </button>
+
+                {/* Dropdown Menu */}
+                {templateDropdownOpen && (
+                  <div className="absolute left-0 top-full mt-2 w-72 sm:w-80 bg-white border border-[#f1dede] rounded-2xl shadow-xl z-50 p-2 space-y-1">
+                    <div className="px-3 py-1.5 text-[10px] uppercase font-bold text-gray-400 tracking-wider">
+                      Switch Template
+                    </div>
+                    <div
+                      onClick={() => {
+                        setCurrentViewTemplate("all");
+                        setTemplateDropdownOpen(false);
+                      }}
+                      className={`flex items-center justify-between p-2 rounded-xl cursor-pointer transition ${
+                        currentViewTemplate === "all"
+                          ? "bg-[#d84b5a] text-white"
+                          : "hover:bg-gray-50 text-gray-800"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-lg bg-pink-100 flex items-center justify-center text-xs">✨</div>
+                        <span className="text-xs font-semibold">All Templates (All Links)</span>
+                      </div>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-black/10">
+                        {links.length}
+                      </span>
+                    </div>
+                    {templates.map((tpl) => {
+                      const isSelected = currentViewTemplate === tpl.id;
+                      const countForTpl = links.filter((l) => l.template_id === tpl.id).length;
+                      return (
+                        <div
+                          key={tpl.id}
+                          onClick={() => {
+                            setCurrentViewTemplate(tpl.id);
+                            setTemplateDropdownOpen(false);
+                          }}
+                          className={`flex items-center justify-between p-2 rounded-xl cursor-pointer transition ${
+                            isSelected
+                              ? "bg-[#d84b5a] text-white"
+                              : "hover:bg-gray-50 text-gray-800"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <img
+                              src={tpl.thumbnailUrl}
+                              alt=""
+                              className="w-7 h-7 rounded-lg object-cover"
+                              onError={(e) => {
+                                e.target.style.display = "none";
+                              }}
+                            />
+                            <span className="text-xs font-bold block">{tpl.name}</span>
+                          </div>
+                          <span
+                            className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                              isSelected
+                                ? "bg-white/20 text-white"
+                                : "bg-gray-100 text-gray-500"
+                            }`}
+                          >
+                            {countForTpl}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
+              {/* Search & Actions */}
               <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-                <Filter className="w-4 h-4 text-gray-400" />
+                <div className="relative w-full sm:w-56">
+                  <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="Search links..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
+                  />
+                </div>
+
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="text-xs sm:text-sm bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
+                  className="text-xs bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-1.5 text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
                 >
-                  <option value="all">All Statuses ({links.length})</option>
-                  <option value="active">Active Only ({metrics.activeLinks})</option>
-                  <option value="inactive">Inactive Only ({metrics.inactiveLinks})</option>
+                  <option value="all">All</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
                 </select>
 
                 <button
-                  onClick={() => setActiveTab("create")}
-                  className="px-3.5 py-2 bg-[#d84b5a] hover:bg-[#c33d4b] text-white rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition"
+                  onClick={() => {
+                    setSelectedTemplate(currentViewTemplate);
+                    setActiveTab("create");
+                  }}
+                  className="px-3 py-1.5 bg-[#d84b5a] hover:bg-[#c33d4b] text-white rounded-xl text-xs font-semibold flex items-center gap-1 shadow-xs transition shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" /> New Link
                 </button>
               </div>
             </div>
 
-            {/* Links Table */}
-            <div className="bg-white rounded-2xl border border-[#f1dede] shadow-sm overflow-hidden">
+            {/* Current Template Links Table */}
+            <div className="bg-white rounded-2xl border border-[#f1dede] shadow-xs overflow-hidden">
               {loading ? (
-                <div className="p-12 text-center text-gray-400 text-sm">
-                  <div className="w-8 h-8 border-3 border-[#EE95BB]/30 border-t-[#d84b5a] rounded-full animate-spin mx-auto mb-3"></div>
+                <div className="p-10 text-center text-gray-400 text-xs">
+                  <div className="w-6 h-6 border-2 border-[#EE95BB]/30 border-t-[#d84b5a] rounded-full animate-spin mx-auto mb-2"></div>
                   Loading links...
                 </div>
-              ) : filteredLinks.length === 0 ? (
-                <div className="p-12 text-center text-gray-500">
-                  <Heart className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-                  <p className="font-semibold text-gray-700">No personalized links found</p>
+              ) : currentTemplateLinks.length === 0 ? (
+                <div className="p-10 text-center text-gray-500">
+                  <Heart className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+                  <p className="font-semibold text-gray-700 text-sm">
+                    No links for {selectedViewTemplateObj?.name}
+                  </p>
                   <p className="text-xs text-gray-400 mt-1">
-                    {searchQuery ? "Try clearing your search query." : "Generate your first personalized apology link!"}
+                    Click "New Link" to generate a personalized page with this template!
                   </p>
                   <button
-                    onClick={() => setActiveTab("create")}
-                    className="mt-4 px-4 py-2 rounded-xl bg-[#d84b5a] text-white text-xs font-semibold"
+                    onClick={() => {
+                      setSelectedTemplate(currentViewTemplate);
+                      setActiveTab("create");
+                    }}
+                    className="mt-3 px-3.5 py-1.5 rounded-xl bg-[#d84b5a] text-white text-xs font-semibold"
                   >
                     Create Link Now
                   </button>
@@ -428,24 +565,23 @@ export default function AdminDashboard({ session, onLogout }) {
                     <thead>
                       <tr className="bg-gray-50/70 border-b border-[#f1dede] text-gray-500 uppercase tracking-wider text-[11px] font-semibold">
                         <th className="py-3 px-4">Link Slug</th>
-                        <th className="py-3 px-4">Couple (Sender ➔ Receiver)</th>
-                        <th className="py-3 px-4">Template</th>
+                        <th className="py-3 px-4">Sender ➔ Receiver</th>
                         <th className="py-3 px-4 text-center">Views</th>
                         <th className="py-3 px-4 text-center">Status</th>
                         <th className="py-3 px-4 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
-                      {filteredLinks.map((link) => (
+                      {currentTemplateLinks.map((link) => (
                         <tr key={link.id} className="hover:bg-gray-50/60 transition group">
-                          {/* Slug / Direct Link */}
-                          <td className="py-3.5 px-4">
+                          {/* Slug */}
+                          <td className="py-3 px-4">
                             <div className="flex items-center gap-2">
-                              <span className="font-mono font-medium text-gray-900 bg-gray-100 px-2 py-0.5 rounded-md">
+                              <span className="font-mono font-medium text-gray-900 bg-gray-100 px-2 py-0.5 rounded-md text-xs">
                                 /p/{link.slug}
                               </span>
                               <button
-                                onClick={() => handleCopy(link.slug)}
+                                onClick={() => handleCopy(link)}
                                 className="p-1 text-gray-400 hover:text-gray-700 transition rounded"
                                 title="Copy Share Link"
                               >
@@ -458,89 +594,85 @@ export default function AdminDashboard({ session, onLogout }) {
                             </div>
                           </td>
 
-                          {/* Couple / Recipient */}
-                          <td className="py-3.5 px-4 font-medium text-gray-800">
+                          {/* Couple */}
+                          <td className="py-3 px-4 font-medium text-gray-800">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="text-[#d84b5a]">{link.sender_name}</span>
                               <span className="text-gray-400 mx-1">➔</span>
-                              <span className="text-gray-900 font-semibold">{link.receiver_name}</span>
+                              <span className="text-gray-900 font-semibold">
+                                {link.receiver_name}
+                              </span>
                             </div>
-                            {link.template_id === "birthday-wish" && link.custom_data && (
-                              <div className="text-[11px] text-amber-700 mt-1 flex items-center gap-2">
-                                <span className="bg-amber-100/70 px-1.5 py-0.5 rounded text-[10px] font-semibold">
-                                  🎂 Age: {link.custom_data.age || "20"}
-                                </span>
-                                <span className="bg-amber-100/70 px-1.5 py-0.5 rounded text-[10px] font-semibold">
-                                  📅 {link.custom_data.birthdayDate || "28 Sep"}
-                                </span>
-                              </div>
-                            )}
-                          </td>
-
-                          {/* Template */}
-                          <td className="py-3.5 px-4 text-gray-600">
-                            <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
-                              link.template_id === "birthday-wish"
-                                ? "bg-amber-50 text-amber-800 border-amber-200 font-semibold"
-                                : "bg-[#fcecee] text-[#c33d4b] border-[#fad7db]"
-                            }`}>
-                              {link.template_id === "birthday-wish" ? "🎂 Birthday Wish" : link.template_id}
-                            </span>
                           </td>
 
                           {/* Views */}
-                          <td className="py-3.5 px-4 text-center text-gray-600 font-medium">
+                          <td className="py-3 px-4 text-center text-gray-600 font-medium">
                             <span className="inline-flex items-center gap-1">
                               <Eye className="w-3 h-3 text-gray-400" />
                               {link.views_count || 0}
                             </span>
                           </td>
 
-                          {/* Status Toggle */}
-                          <td className="py-3.5 px-4 text-center">
+                          {/* Status */}
+                          <td className="py-3 px-4 text-center">
                             <button
                               onClick={() => handleToggleActive(link)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition border ${
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold transition ${
                                 link.is_active
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
-                                  : "bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200"
+                                  ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                  : "bg-gray-100 text-gray-500 hover:bg-gray-200"
                               }`}
-                              title="Click to toggle status"
                             >
-                              <Power className="w-3 h-3" />
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  link.is_active ? "bg-emerald-500" : "bg-gray-400"
+                                }`}
+                              />
                               {link.is_active ? "Active" : "Inactive"}
                             </button>
                           </td>
 
                           {/* Actions */}
-                          <td className="py-3.5 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
+                          <td className="py-3 px-4 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              {/* QR Code Button */}
+                              <button
+                                onClick={() => setQrModalLink(link)}
+                                className="p-1.5 text-gray-500 hover:text-[#d84b5a] hover:bg-red-50 rounded-lg transition"
+                                title="Download Printable QR Card"
+                              >
+                                <QrCode className="w-4 h-4" />
+                              </button>
+
+                              {/* WhatsApp Share Button */}
+                              <button
+                                onClick={() => handleWhatsAppShare(link)}
+                                className="p-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition"
+                                title="Share on WhatsApp"
+                              >
+                                <Share2 className="w-4 h-4" />
+                              </button>
+
                               <a
-                                href={getShareableUrl(link.slug)}
+                                href={getShareableUrl(link)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"
-                                title="Open in new tab"
+                                className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition"
+                                title="Open Link"
                               >
                                 <ExternalLink className="w-4 h-4" />
                               </a>
                               <button
-                                onClick={() => {
-                                  setEditingLink(link);
-                                  setEditSender(link.sender_name);
-                                  setEditReceiver(link.receiver_name);
-                                  setEditAge(link.custom_data?.age || "20");
-                                  setEditBirthdayDate(link.custom_data?.birthdayDate || "28 September");
-                                }}
-                                className="p-1.5 text-gray-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition"
-                                title="Edit details"
+                                onClick={() => handleOpenEdit(link)}
+                                className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition"
+                                title="Edit Details"
                               >
                                 <Edit2 className="w-4 h-4" />
                               </button>
                               <button
                                 onClick={() => setDeletingLink(link)}
-                                className="p-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-                                title="Delete link"
+                                className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                                title="Delete Link"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -557,157 +689,129 @@ export default function AdminDashboard({ session, onLogout }) {
         )}
 
         {/* ============================================================================== */}
-        {/* TAB 2: CREATE PERSONALIZED LINK FORM                                            */}
+        {/* TAB 2: CREATE NEW LINK WITH INDIVIDUAL TEMPLATE PHOTOS & ALL EDITABLE FIELDS   */}
         {/* ============================================================================== */}
         {activeTab === "create" && (
           <div className="max-w-2xl mx-auto space-y-6">
-            <div className="bg-white p-6 sm:p-8 rounded-3xl border border-[#f1dede] shadow-sm">
+            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#f1dede] shadow-sm">
               <div className="mb-6">
-                <h2 className="text-xl sm:text-2xl font-bold text-gray-900 font-['Playfair_Display']">
-                  Generate Personalized Link
+                <h2 className="text-xl font-bold text-gray-900 font-['Playfair_Display']">
+                  Create Personalized Link
                 </h2>
-                <p className="text-xs sm:text-sm text-gray-500 mt-1">
-                  Create a dedicated, shareable link for birthdays or apologies using any registered template.
+                <p className="text-xs text-gray-500 mt-1">
+                  Choose a template, change all its customizable content, and generate a client link.
                 </p>
               </div>
 
               {createError && (
-                <div className="mb-6 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm flex items-center gap-2">
+                <div className="mb-5 p-3.5 rounded-2xl bg-red-50 border border-red-200 flex items-center gap-2.5 text-red-700 text-xs">
                   <AlertCircle className="w-4 h-4 shrink-0" />
-                  {createError}
+                  <span>{createError}</span>
                 </div>
               )}
 
               <form onSubmit={handleCreateLink} className="space-y-5">
-                {/* Template Selector */}
+                {/* 1. Template Visual Picker (Each template with its unique original photo) */}
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-gray-700 mb-2">
-                    Select Template
+                    Choose Template ({templates.length} Available)
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {templates.map((tpl) => (
-                      <div
-                        key={tpl.id}
-                        onClick={() => setSelectedTemplate(tpl.id)}
-                        className={`cursor-pointer p-3.5 rounded-2xl border transition flex items-center gap-3 ${
-                          selectedTemplate === tpl.id
-                            ? "border-[#d84b5a] bg-[#fff5f6] ring-2 ring-[#EE95BB]/50"
-                            : "border-gray-200 hover:border-gray-300 bg-white"
-                        }`}
-                      >
-                        <img
-                          src={tpl.thumbnailUrl}
-                          alt={tpl.name}
-                          className="w-12 h-12 rounded-xl object-cover border border-gray-100"
-                        />
-                        <div className="min-w-0">
-                          <h4 className="text-sm font-bold text-gray-900 truncate">{tpl.name}</h4>
-                          <span className="text-[11px] text-gray-500 font-mono">id: {tpl.id}</span>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {templates.map((tpl) => {
+                      const isSelected = selectedTemplate === tpl.id;
+                      return (
+                        <div
+                          key={tpl.id}
+                          onClick={() => setSelectedTemplate(tpl.id)}
+                          className={`cursor-pointer rounded-2xl border p-2.5 transition flex flex-col justify-between ${
+                            isSelected
+                              ? "border-[#d84b5a] bg-[#fcecee]/40 ring-2 ring-[#d84b5a]/30"
+                              : "border-gray-200 bg-white hover:border-gray-300"
+                          }`}
+                        >
+                          <div className="w-full h-24 rounded-xl overflow-hidden bg-gray-100 mb-2">
+                            <img
+                              src={tpl.thumbnailUrl}
+                              alt={tpl.name}
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                e.target.style.opacity = "0.7";
+                              }}
+                            />
+                          </div>
+                          <div>
+                            <span className="text-xs font-bold text-gray-900 block truncate">
+                              {tpl.name}
+                            </span>
+                            <span className="text-[10px] text-gray-500 block truncate">
+                              {tpl.category}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
 
-                {/* Sender Name */}
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-gray-700 mb-1.5">
-                    {selectedTemplate === "birthday-wish"
-                      ? "Sender's / Wish By Name (Who is wishing)"
-                      : "Sender's Name (Who is apologizing)"}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={senderName}
-                    onChange={(e) => setSenderName(e.target.value)}
-                    placeholder={selectedTemplate === "birthday-wish" ? "e.g. CodeWithAbby, Bestie, Abbas" : "e.g. Gugu, Rahul, Abbas"}
-                    className="w-full px-4 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB] transition"
-                  />
+                {/* 2. All Editable Fields For This Specific Template */}
+                <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-4">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#d84b5a] block">
+                    All Editable Fields for {activeTemplateObj?.name}
+                  </span>
+
+                  {activeTemplateObj?.supportedFields?.map((field) => (
+                    <div key={field.key}>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">
+                        {field.label} {field.required && <span className="text-red-500">*</span>}
+                      </label>
+
+                      {field.type === "textarea" ? (
+                        <textarea
+                          rows={3}
+                          value={dynamicFormData[field.key] || ""}
+                          onChange={(e) => handleDynamicFieldChange(field.key, e.target.value)}
+                          placeholder={field.placeholder}
+                          className="w-full px-3.5 py-2 text-xs sm:text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB] resize-none"
+                        />
+                      ) : (
+                        <input
+                          type="text"
+                          required={field.required}
+                          value={dynamicFormData[field.key] || ""}
+                          onChange={(e) => handleDynamicFieldChange(field.key, e.target.value)}
+                          placeholder={field.placeholder}
+                          className="w-full px-3.5 py-2 text-xs sm:text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
+                        />
+                      )}
+                    </div>
+                  ))}
                 </div>
 
-                {/* Receiver Name */}
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-gray-700 mb-1.5">
-                    {selectedTemplate === "birthday-wish"
-                      ? "Birthday Person's Name (Whose birthday it is)"
-                      : "Receiver's Name (Who is receiving the apology)"}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={receiverName}
-                    onChange={(e) => setReceiverName(e.target.value)}
-                    placeholder={selectedTemplate === "birthday-wish" ? "e.g. Priya, Simran, Rahul" : "e.g. Saibun, Priya, Aastha"}
-                    className="w-full px-4 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB] transition"
-                  />
-                </div>
-
-                {/* Birthday Specific Fields (Age Candles + Birthday Date) */}
-                {selectedTemplate === "birthday-wish" && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-amber-50/70 border border-amber-200/90">
-                    <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-amber-900 mb-1.5">
-                        🎂 Age / Candles on Cake
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={age}
-                        onChange={(e) => setAge(e.target.value)}
-                        placeholder="e.g. 20, 15, 25, 1"
-                        className="w-full px-4 py-2.5 text-sm bg-white border border-amber-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 transition"
-                      />
-                      <span className="text-[11px] text-amber-700 mt-1 block leading-tight">
-                        Cake par yahi candles aayengi (jaise 20 likha toh 2 aur 0 candle cake par lag jayegi).
-                      </span>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-amber-900 mb-1.5">
-                        📅 Birthday Date
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={birthdayDate}
-                        onChange={(e) => setBirthdayDate(e.target.value)}
-                        placeholder="e.g. 28 September, 15 August"
-                        className="w-full px-4 py-2.5 text-sm bg-white border border-amber-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 transition"
-                      />
-                      <span className="text-[11px] text-amber-700 mt-1 block leading-tight">
-                        Phone lock screen aur party room date chip par show hogi.
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Custom Slug (Optional) */}
+                {/* 3. Custom Slug (Optional) */}
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-gray-700 mb-1.5">
                     Custom Link Slug <span className="text-gray-400 font-normal">(Optional)</span>
                   </label>
                   <div className="flex items-center">
-                    <span className="px-3 py-2.5 bg-gray-100 border border-r-0 border-gray-200 rounded-l-xl text-xs text-gray-500 font-mono">
+                    <span className="px-3 py-2 bg-gray-100 border border-r-0 border-gray-200 rounded-l-xl text-xs text-gray-500 font-mono">
                       /p/
                     </span>
                     <input
                       type="text"
                       value={customSlug}
-                      onChange={(e) => setCustomSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, ""))}
+                      onChange={(e) =>
+                        setCustomSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, ""))
+                      }
                       placeholder="auto-generated if empty"
-                      className="w-full px-4 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-r-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB] font-mono transition"
+                      className="w-full px-4 py-2 text-xs sm:text-sm bg-gray-50 border border-gray-200 rounded-r-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB] font-mono"
                     />
                   </div>
-                  <span className="text-[11px] text-gray-400 mt-1 block">
-                    Letters, numbers, hyphens only. Leave blank for a secure random 8-character ID.
-                  </span>
                 </div>
 
                 <button
                   type="submit"
                   disabled={creating}
-                  className="w-full py-3.5 px-4 rounded-xl bg-[#d84b5a] hover:bg-[#c33d4b] text-white text-sm font-semibold tracking-wide flex items-center justify-center gap-2 shadow-md transition disabled:opacity-60"
+                  className="w-full py-3 px-4 rounded-xl bg-[#d84b5a] hover:bg-[#c33d4b] text-white text-sm font-semibold tracking-wide flex items-center justify-center gap-2 shadow-sm transition disabled:opacity-60"
                 >
                   {creating ? (
                     <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
@@ -720,24 +824,38 @@ export default function AdminDashboard({ session, onLogout }) {
               </form>
             </div>
 
-            {/* Success Result Modal / Card */}
+            {/* Success Result Card */}
             {createdLinkResult && (
-              <div className="bg-emerald-50 border-2 border-emerald-300 p-6 rounded-3xl shadow-sm">
-                <div className="flex items-center gap-2 text-emerald-800 font-bold text-base mb-1">
+              <div className="bg-emerald-50 border-2 border-emerald-300 p-5 rounded-3xl shadow-sm">
+                <div className="flex items-center gap-2 text-emerald-800 font-bold text-sm mb-1">
                   <CheckCircle2 className="w-5 h-5 text-emerald-600" />
                   Personalized Link Successfully Created!
                 </div>
-                <p className="text-xs text-emerald-700 mb-4">
+                <p className="text-xs text-emerald-700 mb-3">
                   For {createdLinkResult.sender_name} ➔ {createdLinkResult.receiver_name}
                 </p>
 
-                <div className="bg-white p-3 rounded-xl border border-emerald-200 flex flex-col sm:flex-row items-center justify-between gap-3 mb-4">
-                  <span className="font-mono text-xs sm:text-sm text-gray-800 break-all select-all">
-                    {getShareableUrl(createdLinkResult.slug)}
+                <div className="bg-white p-3 rounded-xl border border-emerald-200 flex flex-col sm:flex-row items-center justify-between gap-3 mb-3">
+                  <span className="font-mono text-xs text-gray-800 break-all select-all">
+                    {getShareableUrl(createdLinkResult)}
                   </span>
                   <div className="flex items-center gap-2 shrink-0">
                     <button
-                      onClick={() => handleCopy(createdLinkResult.slug)}
+                      onClick={() => setQrModalLink(createdLinkResult)}
+                      className="px-3 py-1.5 rounded-lg bg-pink-100 text-pink-700 text-xs font-semibold hover:bg-pink-200 flex items-center gap-1.5 transition"
+                      title="Generate Printable QR Card"
+                    >
+                      <QrCode className="w-3.5 h-3.5" /> Printable QR
+                    </button>
+                    <button
+                      onClick={() => handleWhatsAppShare(createdLinkResult)}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 flex items-center gap-1.5 transition shadow-xs"
+                      title="Share directly to WhatsApp"
+                    >
+                      <Share2 className="w-3.5 h-3.5" /> WhatsApp
+                    </button>
+                    <button
+                      onClick={() => handleCopy(createdLinkResult)}
                       className="px-3 py-1.5 rounded-lg bg-[#d84b5a] text-white text-xs font-semibold hover:bg-[#c33d4b] flex items-center gap-1.5 transition shadow-sm"
                     >
                       {copiedSlug === createdLinkResult.slug ? (
@@ -751,7 +869,7 @@ export default function AdminDashboard({ session, onLogout }) {
                       )}
                     </button>
                     <a
-                      href={getShareableUrl(createdLinkResult.slug)}
+                      href={getShareableUrl(createdLinkResult)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="px-3 py-1.5 rounded-lg border border-gray-300 text-gray-700 text-xs font-semibold hover:bg-gray-50 flex items-center gap-1.5 transition"
@@ -779,49 +897,62 @@ export default function AdminDashboard({ session, onLogout }) {
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
               <div>
-                <h2 className="text-xl sm:text-2xl font-bold text-gray-900 font-['Playfair_Display']">
+                <h2 className="text-xl font-bold text-gray-900 font-['Playfair_Display']">
                   Template Registry ({templates.length})
                 </h2>
-                <p className="text-xs sm:text-sm text-gray-500">
-                  All apology designs registered in the platform engine. Future templates appear here automatically.
+                <p className="text-xs text-gray-500">
+                  All 6 website templates registered in CodeWithAbby engine.
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {templates.map((tpl) => (
                 <div
                   key={tpl.id}
-                  className="bg-white rounded-3xl border border-[#f1dede] shadow-sm overflow-hidden flex flex-col"
+                  className="bg-white rounded-3xl border border-[#f1dede] shadow-sm overflow-hidden flex flex-col justify-between"
                 >
-                  <div className="relative h-48 bg-gray-100 overflow-hidden group">
+                  <div className="relative h-44 bg-gray-100 overflow-hidden group">
                     <img
                       src={tpl.thumbnailUrl}
                       alt={tpl.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                      onError={(e) => {
+                        e.target.style.opacity = "0.7";
+                      }}
                     />
                     <div className="absolute top-3 right-3">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500 text-white shadow-sm">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500 text-white shadow-sm">
                         Active
                       </span>
                     </div>
                   </div>
 
-                  <div className="p-5 flex-1 flex flex-col justify-between">
+                  <div className="p-4 flex-1 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-1">
-                        <h3 className="font-bold text-gray-900 text-base">{tpl.name}</h3>
-                        <span className="text-[11px] font-mono text-gray-400 bg-gray-100 px-2 py-0.5 rounded">
+                        <h3 className="font-bold text-gray-900 text-sm">{tpl.name}</h3>
+                        <span className="text-[10px] font-mono text-gray-400 bg-gray-100 px-2 py-0.5 rounded">
                           {tpl.id}
                         </span>
                       </div>
-                      <p className="text-xs text-gray-600 leading-relaxed mb-4">{tpl.tagline}</p>
+                      <p className="text-xs text-gray-500 line-clamp-2 mb-3">{tpl.tagline}</p>
                     </div>
 
-                    <div className="pt-4 border-t border-gray-100 flex items-center justify-between">
-                      <span className="text-[11px] text-gray-400">
-                        Fields: {tpl.supportedFields.map((f) => f.label).join(", ")}
-                      </span>
+                    <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
+                      {tpl.liveUrl ? (
+                        <a
+                          href={tpl.liveUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs font-semibold text-[#d84b5a] hover:underline flex items-center gap-1"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" /> Open Website
+                        </a>
+                      ) : (
+                        <span className="text-[11px] text-gray-400">Internal React</span>
+                      )}
+
                       <button
                         onClick={() => {
                           setSelectedTemplate(tpl.id);
@@ -836,18 +967,9 @@ export default function AdminDashboard({ session, onLogout }) {
                 </div>
               ))}
             </div>
-
-            {/* Future Template Registration Information Banner */}
-            <div className="bg-[#fff8f8] border border-[#f5dada] rounded-2xl p-5 text-xs text-gray-600 leading-relaxed">
-              <h4 className="font-bold text-gray-900 mb-1 flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-[#d84b5a]" /> How to add more templates in the future:
-              </h4>
-              <p>
-                To add a new template, simply create its React component inside <code className="bg-white px-1.5 py-0.5 rounded border text-[#d84b5a]">src/templates/</code> and register it in <code className="bg-white px-1.5 py-0.5 rounded border text-[#d84b5a]">src/registry/index.js</code> via <code className="bg-white px-1.5 py-0.5 rounded border text-[#d84b5a]">registerTemplate(...)</code>. It will instantly show up in the Admin dropdown, metrics, and resolve at <code className="bg-white px-1.5 py-0.5 rounded border text-[#d84b5a]">/p/:slug</code> without modifying database structures or rerouting!
-              </p>
-            </div>
           </div>
         )}
+
         {/* Bottom Footer Credit */}
         <footer className="pt-8 pb-4 text-center text-xs text-gray-400 border-t border-[#f1dede]">
           <span>Created by </span>
@@ -863,74 +985,95 @@ export default function AdminDashboard({ session, onLogout }) {
       </main>
 
       {/* ============================================================================== */}
+      {/* QR PRINTABLE CARD MODAL                                                        */}
+      {/* ============================================================================== */}
+      {qrModalLink && (
+        <QrCardModal
+          link={qrModalLink}
+          url={getShareableUrl(qrModalLink)}
+          onClose={() => setQrModalLink(null)}
+        />
+      )}
+
+      {/* ============================================================================== */}
       {/* EDIT MODAL                                                                     */}
       {/* ============================================================================== */}
       {editingLink && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white max-w-md w-full rounded-3xl p-6 shadow-2xl border border-[#f1dede]">
+          <div className="bg-white max-w-md w-full rounded-3xl p-6 shadow-2xl border border-[#f1dede] max-h-[90vh] overflow-y-auto">
             <h3 className="text-lg font-bold text-gray-900 mb-1 font-['Playfair_Display']">
               Edit Personalized Link
             </h3>
             <p className="text-xs text-gray-500 mb-4 font-mono">/p/{editingLink.slug}</p>
 
-            <form onSubmit={handleSaveEdit} className="space-y-4">
+            <form onSubmit={handleSaveEdit} className="space-y-3.5">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  {editingLink.template_id === "birthday-wish" ? "Sender / Wish By Name" : "Sender Name"}
+                  Recipient Name
                 </label>
                 <input
                   type="text"
                   required
-                  value={editSender}
-                  onChange={(e) => setEditSender(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
+                  value={editFormData.receiver_name || editFormData.receiverName || ""}
+                  onChange={(e) =>
+                    setEditFormData((p) => ({
+                      ...p,
+                      receiver_name: e.target.value,
+                      receiverName: e.target.value
+                    }))
+                  }
+                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  {editingLink.template_id === "birthday-wish" ? "Birthday Person's Name" : "Receiver Name"}
+                  Sender Name
                 </label>
                 <input
                   type="text"
-                  required
-                  value={editReceiver}
-                  onChange={(e) => setEditReceiver(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
+                  value={editFormData.sender_name || editFormData.senderName || ""}
+                  onChange={(e) =>
+                    setEditFormData((p) => ({
+                      ...p,
+                      sender_name: e.target.value,
+                      senderName: e.target.value
+                    }))
+                  }
+                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
                 />
               </div>
 
-              {editingLink.template_id === "birthday-wish" && (
-                <>
-                  <div>
-                    <label className="block text-xs font-semibold text-amber-900 mb-1">
-                      🎂 Age / Candle Number on Cake
+              {/* Dynamic fields from template definition */}
+              {getTemplate(editingLink.template_id)?.supportedFields?.map((f) => {
+                if (f.key === "receiverName" || f.key === "senderName") return null;
+                return (
+                  <div key={f.key}>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      {f.label}
                     </label>
-                    <input
-                      type="text"
-                      required
-                      value={editAge}
-                      onChange={(e) => setEditAge(e.target.value)}
-                      placeholder="e.g. 20, 15, 25"
-                      className="w-full px-3.5 py-2 text-sm bg-amber-50/50 border border-amber-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400"
-                    />
+                    {f.type === "textarea" ? (
+                      <textarea
+                        rows={3}
+                        value={editFormData[f.key] || ""}
+                        onChange={(e) =>
+                          setEditFormData((p) => ({ ...p, [f.key]: e.target.value }))
+                        }
+                        className="w-full px-3.5 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB] resize-none"
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        value={editFormData[f.key] || ""}
+                        onChange={(e) =>
+                          setEditFormData((p) => ({ ...p, [f.key]: e.target.value }))
+                        }
+                        className="w-full px-3.5 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
+                      />
+                    )}
                   </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-amber-900 mb-1">
-                      📅 Birthday Date
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={editBirthdayDate}
-                      onChange={(e) => setEditBirthdayDate(e.target.value)}
-                      placeholder="e.g. 28 September"
-                      className="w-full px-3.5 py-2 text-sm bg-amber-50/50 border border-amber-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400"
-                    />
-                  </div>
-                </>
-              )}
+                );
+              })}
 
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
@@ -943,7 +1086,7 @@ export default function AdminDashboard({ session, onLogout }) {
                 <button
                   type="submit"
                   disabled={savingEdit}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-[#d84b5a] hover:bg-[#c33d4b] rounded-xl shadow-sm transition disabled:opacity-60"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-[#d84b5a] hover:bg-[#c33d4b] rounded-xl shadow-xs transition disabled:opacity-60"
                 >
                   {savingEdit ? "Saving..." : "Save Changes"}
                 </button>
@@ -964,7 +1107,9 @@ export default function AdminDashboard({ session, onLogout }) {
             </div>
             <h3 className="text-lg font-bold text-gray-900 mb-1">Delete this link?</h3>
             <p className="text-xs text-gray-500 mb-6">
-              Are you sure you want to delete <code className="font-mono text-red-600">/p/{deletingLink.slug}</code>? This action cannot be undone.
+              Are you sure you want to delete{" "}
+              <code className="font-mono text-red-600">/p/{deletingLink.slug}</code>? This action
+              cannot be undone.
             </p>
 
             <div className="flex items-center justify-center gap-3">

@@ -1046,14 +1046,41 @@ document.addEventListener('DOMContentLoaded', () => {
 
   
   // ========================================================
-  // DYNAMIC PERSONALIZATION (NAME, AGE, CANDLES, DATE, CLOCK)
+  // DYNAMIC PERSONALIZATION (NAME, AGE, CANDLES, DATE, CLOCK, LETTER, STATS, PHOTO)
   // ========================================================
   const urlParams = new URLSearchParams(window.location.search);
+  let agyData = {};
+  try {
+    if (urlParams.get('agy_data')) {
+      agyData = JSON.parse(urlParams.get('agy_data'));
+    }
+  } catch (e) {}
+
   const config = {
-    receiverName: urlParams.get('name') || urlParams.get('receiverName') || (window.__TEMPLATE_DATA__ && window.__TEMPLATE_DATA__.receiverName) || 'Favourite Person',
-    senderName: urlParams.get('from') || urlParams.get('senderName') || (window.__TEMPLATE_DATA__ && window.__TEMPLATE_DATA__.senderName) || 'Someone Special',
-    age: urlParams.get('age') || (window.__TEMPLATE_DATA__ && window.__TEMPLATE_DATA__.age) || '21',
-    birthdayDate: urlParams.get('date') || urlParams.get('birthdayDate') || (window.__TEMPLATE_DATA__ && window.__TEMPLATE_DATA__.birthdayDate) || '28 September'
+    receiverName: urlParams.get('name') || urlParams.get('receiverName') || agyData.receiverName || (window.__TEMPLATE_DATA__ && window.__TEMPLATE_DATA__.receiverName) || 'Srishti',
+    senderName: urlParams.get('from') || urlParams.get('senderName') || agyData.senderName || (window.__TEMPLATE_DATA__ && window.__TEMPLATE_DATA__.senderName) || 'Yashi',
+    age: urlParams.get('age') || agyData.age || (window.__TEMPLATE_DATA__ && window.__TEMPLATE_DATA__.age) || '16',
+    birthdayDate: urlParams.get('date') || urlParams.get('birthdayDate') || agyData.birthdayDate || (window.__TEMPLATE_DATA__ && window.__TEMPLATE_DATA__.birthdayDate) || '29 November',
+    stat1Title: urlParams.get('stat1Title') || agyData.stat1Title || 'Days you were the main character',
+    stat1Value: urlParams.get('stat1Value') || agyData.stat1Value || '365',
+    stat1Sub: urlParams.get('stat1Sub') || agyData.stat1Sub || 'no breaks. no notes.',
+    stat2Title: urlParams.get('stat2Title') || agyData.stat2Title || 'Your top mood this year',
+    stat2Value: urlParams.get('stat2Value') || agyData.stat2Value || 'Iconic',
+    stat2Sub: urlParams.get('stat2Sub') || agyData.stat2Sub || 'runner-up: hungry',
+    letter: urlParams.get('letter') || agyData.letter || `To my sweetest Srishti,
+
+Happiest birthday, my little sunshine! ♡
+
+So, it's your day again, and I hope you know how special this day is, not just because it's your birthday, but because the world got someone as beautiful-hearted as you on this day.
+
+Another year, another chapter of your life, another collection of memories waiting to be made. I wish I could wrap all the happiness, love and little miracles of this world into one gift and give it to you.
+
+May this new chapter be gentle with you. May it bring you peaceful mornings, unexpected reasons to smile, beautiful friendships and dreams that slowly turn into reality.
+
+I hope you laugh a little louder, smile a little brighter, believe in yourself a little more and find happiness even in the smallest things.
+
+Today, I just want you to feel loved, appreciated and celebrated because someone as precious as you deserves nothing less. 🤍`,
+    photo: urlParams.get('photo') || agyData.photo || 'assets/photos/srishti.jpg'
   };
 
   // 1. Live Real-Time Clock on Lock Screen
@@ -1078,7 +1105,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Lock screen date
     const lockDate = document.querySelector('.folio-lock-date .folio-text');
     if (lockDate) {
-      lockDate.textContent = config.birthdayDate;
+      lockDate.textContent = `Saturday, ${config.birthdayDate}`;
     }
     // Screen 2 party room date chip
     const dateChip = document.querySelector('#folio-section-1 .mt-1 .folio-text');
@@ -1093,9 +1120,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!name) return;
 
     // Lock screen Notification 1
-    const noticeTitle = document.querySelector('#folio-section-0 .folio-lock-notice:nth-child(1) .folio-lock-notice-title .folio-text');
-    if (noticeTitle) {
-      noticeTitle.textContent = `It's officially ${name}'s day`;
+    const notices = document.querySelectorAll('#folio-section-0 .folio-lock-notice-title .folio-text');
+    if (notices.length > 0) {
+      notices[0].textContent = `It's officially ${name}'s day`;
+    }
+
+    // Lock screen Notification 2 (Sender)
+    if (config.senderName && notices.length > 1) {
+      notices[1].textContent = config.senderName;
     }
 
     // Party Room Tape Badges
@@ -1127,13 +1159,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Section 8 Letter recipient and sender
-    const letterTo = document.querySelector('#folio-section-7 p[class*="text-[46px]"], #folio-section-7 span[class*="text-[46px]"]');
+    const letterTo = document.querySelector('#folio-section-7 span[class*="text-[46px]"], #folio-section-7 p[class*="text-[46px]"]');
     if (letterTo) {
       letterTo.textContent = name;
     }
-    const letterFrom = document.querySelector('#folio-section-7 p:last-of-type, #folio-section-7 .folio-text:last-of-type');
-    if (letterFrom && config.senderName) {
-      // Find sign-off
+    if (config.senderName) {
       const allTexts = document.querySelectorAll('#folio-section-7 .folio-text');
       allTexts.forEach(el => {
         if (el.textContent.includes('Someone Special')) {
@@ -1167,12 +1197,75 @@ document.addEventListener('DOMContentLoaded', () => {
     `).join('');
   }
 
+  // 5. Apply Wrapped Deck Stats
+  function applyWrappedStats() {
+    const deckCards = document.querySelectorAll('.folio-deck-card');
+    if (deckCards.length >= 2) {
+      // Card 1
+      const c1 = deckCards[0];
+      const c1Title = c1.querySelector('p[class*="text-[17px]"]');
+      const c1Val = c1.querySelector('p[class*="text-[50px]"]');
+      const c1Sub = c1.querySelector('p[class*="text-[24px]"]');
+      if (c1Title && config.stat1Title) c1Title.textContent = config.stat1Title;
+      if (c1Val && config.stat1Value) c1Val.textContent = config.stat1Value;
+      if (c1Sub && config.stat1Sub) c1Sub.textContent = config.stat1Sub;
+
+      // Card 2
+      const c2 = deckCards[1];
+      const c2Title = c2.querySelector('p[class*="text-[17px]"]');
+      const c2Val = c2.querySelector('p[class*="text-[50px]"]');
+      const c2Sub = c2.querySelector('p[class*="text-[24px]"]');
+      if (c2Title && config.stat2Title) c2Title.textContent = config.stat2Title;
+      if (c2Val && config.stat2Value) c2Val.textContent = config.stat2Value;
+      if (c2Sub && config.stat2Sub) c2Sub.textContent = config.stat2Sub;
+    }
+  }
+
+  // 6. Apply Custom Letter
+  function applyCustomLetter() {
+    if (!config.letter) return;
+    const letterPara = document.querySelector('#folio-section-7 p[class*="whitespace-pre-line"]');
+    if (letterPara) {
+      letterPara.textContent = config.letter;
+    }
+  }
+
+  // 7. Apply Custom Photo to Gallery
+  function applyCustomPhoto() {
+    if (!config.photo) return;
+    const photosSection = document.getElementById('folio-section-6');
+    if (!photosSection) return;
+
+    // First card: display birthday person's photo
+    const firstImg = photosSection.querySelector('figure img');
+    if (firstImg) {
+      firstImg.src = config.photo;
+      firstImg.classList.remove('object-contain', 'p-5', '@3xl:p-8');
+      firstImg.classList.add('object-cover', 'rounded-xl');
+      firstImg.style.objectPosition = 'center 15%';
+      firstImg.style.border = '3px solid var(--fp-ink)';
+      firstImg.style.maxHeight = '340px';
+    }
+
+    const firstBadge = photosSection.querySelector('figure span.inline-block');
+    if (firstBadge) {
+      firstBadge.textContent = 'Birthday Star';
+    }
+
+    const firstCaption = photosSection.querySelector('figure figcaption');
+    if (firstCaption) {
+      firstCaption.textContent = `Our beautiful birthday star: ${config.receiverName} ✨`;
+    }
+  }
 
   // Run Personalization & Clock
   initLiveClock();
   applyBirthdayDate();
   applyPersonalizedName();
   applyAgeAndCandles();
+  applyWrappedStats();
+  applyCustomLetter();
+  applyCustomPhoto();
 
   // Initialize all interactive modules
   initLockScreen();
