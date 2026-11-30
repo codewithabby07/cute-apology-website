@@ -31,22 +31,30 @@ export default function BirthdayWish({ senderName, receiverName, customData }) {
     ...(customData || {})
   };
 
-  // Safe query params: omit large data URLs from URL query string to prevent URL length limits
+  // CRITICAL FIX FOR 414 URI_TOO_LONG:
+  // 1. Keep HTTP query params tiny (< 150 bytes) so Vercel edge server never rejects request with 414 URI_TOO_LONG
   const safeQueryParams = new URLSearchParams();
-  const safeDataForUrl = { ...allData };
-  if (photo && photo.startsWith("data:")) {
-    safeDataForUrl.photo = ""; // sent via postMessage instead
-  }
-  safeQueryParams.set("agy_data", JSON.stringify(safeDataForUrl));
-  Object.keys(safeDataForUrl).forEach((k) => {
-    if (safeDataForUrl[k] !== undefined && safeDataForUrl[k] !== null && typeof safeDataForUrl[k] !== "object") {
-      safeQueryParams.set(k, String(safeDataForUrl[k]));
-    }
+  if (name) safeQueryParams.set("name", String(name).slice(0, 80));
+  if (from) safeQueryParams.set("from", String(from).slice(0, 80));
+  if (age) safeQueryParams.set("age", String(age).slice(0, 10));
+  if (date) safeQueryParams.set("date", String(date).slice(0, 40));
+  if (stat1Sub && stat1Sub.length < 80) safeQueryParams.set("stat1Sub", stat1Sub);
+  if (stat2Sub && stat2Sub.length < 80) safeQueryParams.set("stat2Sub", stat2Sub);
+
+  // 2. Put customization JSON into URL hash (#agy_data=...) which is client-side only and NEVER sent over HTTP to Vercel
+  const cleanHashData = {};
+  Object.keys(allData).forEach((k) => {
+    const val = allData[k];
+    if (val === undefined || val === null || k === "photos") return;
+    const str = String(val);
+    if (str.startsWith("data:") || str.length > 2000) return;
+    cleanHashData[k] = val;
   });
+  const hashString = encodeURIComponent(JSON.stringify(cleanHashData));
 
-  const iframeSrc = `/birthday-wish-template/index.html?${safeQueryParams.toString()}`;
+  const iframeSrc = `/birthday-wish-template/index.html?${safeQueryParams.toString()}#agy_data=${hashString}`;
 
-  // Robust postMessage communication for full payload including Base64 photos
+  // Robust postMessage + direct same-origin bridge communication for full payload including Base64 photos
   useEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe) return;
@@ -54,6 +62,12 @@ export default function BirthdayWish({ senderName, receiverName, customData }) {
     const sendPayload = () => {
       try {
         if (iframe.contentWindow) {
+          // Direct same-origin assignment for instant zero-latency rendering
+          iframe.contentWindow.__TEMPLATE_DATA__ = allData;
+          if (typeof iframe.contentWindow.reapplyPersonalization === "function") {
+            iframe.contentWindow.reapplyPersonalization(allData);
+          }
+          // postMessage broadcast
           iframe.contentWindow.postMessage({ type: "AGY_INIT_DATA", payload: allData }, "*");
         }
       } catch (e) {}
@@ -61,15 +75,17 @@ export default function BirthdayWish({ senderName, receiverName, customData }) {
 
     iframe.addEventListener("load", sendPayload);
     sendPayload();
-    const t1 = setTimeout(sendPayload, 200);
-    const t2 = setTimeout(sendPayload, 600);
-    const t3 = setTimeout(sendPayload, 1200);
+    const t1 = setTimeout(sendPayload, 100);
+    const t2 = setTimeout(sendPayload, 300);
+    const t3 = setTimeout(sendPayload, 700);
+    const t4 = setTimeout(sendPayload, 1500);
 
     return () => {
       iframe.removeEventListener("load", sendPayload);
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(t3);
+      clearTimeout(t4);
     };
   }, [allData]);
 

@@ -120,7 +120,7 @@ export default function PersonalizedView({ slug }) {
       const val = customDataPayload[k];
       if (val === undefined || val === null || k === "photos") return;
       const str = String(val);
-      if (str.startsWith("data:") && str.length > 2000) return;
+      if (str.startsWith("data:") || str.length > 2000) return;
       cleanPayload[k] = val;
     });
 

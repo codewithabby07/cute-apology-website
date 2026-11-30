@@ -1052,22 +1052,42 @@ document.addEventListener('DOMContentLoaded', () => {
   let agyData = {};
   try {
     if (urlParams.get('agy_data')) {
-      agyData = JSON.parse(urlParams.get('agy_data'));
+      agyData = JSON.parse(decodeURIComponent(urlParams.get('agy_data')));
+    }
+  } catch (e) {}
+
+  // Also parse from window.location.hash to prevent 414 URI Too Long limits
+  try {
+    const rawHash = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
+    if (rawHash) {
+      const hashParams = new URLSearchParams(rawHash);
+      const hashAgy = hashParams.get('agy_data');
+      if (hashAgy) {
+        const parsed = JSON.parse(decodeURIComponent(hashAgy));
+        agyData = { ...agyData, ...parsed };
+      }
+    }
+  } catch (e) {}
+
+  // Direct parent/same-origin bridge
+  try {
+    if (window.__TEMPLATE_DATA__) {
+      agyData = { ...agyData, ...window.__TEMPLATE_DATA__ };
     }
   } catch (e) {}
 
   const config = {
-    receiverName: urlParams.get('name') || urlParams.get('receiverName') || agyData.receiverName || (window.__TEMPLATE_DATA__ && window.__TEMPLATE_DATA__.receiverName) || 'Srishti',
-    senderName: urlParams.get('from') || urlParams.get('senderName') || agyData.senderName || (window.__TEMPLATE_DATA__ && window.__TEMPLATE_DATA__.senderName) || 'Yashi',
+    receiverName: urlParams.get('name') || urlParams.get('receiverName') || agyData.receiverName || agyData.name || (window.__TEMPLATE_DATA__ && (window.__TEMPLATE_DATA__.receiverName || window.__TEMPLATE_DATA__.name)) || 'Srishti',
+    senderName: urlParams.get('from') || urlParams.get('senderName') || agyData.senderName || agyData.from || (window.__TEMPLATE_DATA__ && (window.__TEMPLATE_DATA__.senderName || window.__TEMPLATE_DATA__.from)) || 'Yashi',
     age: urlParams.get('age') || agyData.age || (window.__TEMPLATE_DATA__ && window.__TEMPLATE_DATA__.age) || '16',
     birthdayDate: urlParams.get('date') || urlParams.get('birthdayDate') || agyData.birthdayDate || (window.__TEMPLATE_DATA__ && window.__TEMPLATE_DATA__.birthdayDate) || '29 November',
     stat1Title: urlParams.get('stat1Title') || agyData.stat1Title || 'Days you were the main character',
     stat1Value: urlParams.get('stat1Value') || agyData.stat1Value || '365',
-    stat1Sub: urlParams.get('stat1Sub') || agyData.stat1Sub || 'no breaks. no notes.',
+    stat1Sub: urlParams.get('stat1Sub') || agyData.stat1Sub || agyData.mainCharacterDays || 'no breaks. no notes.',
     stat2Title: urlParams.get('stat2Title') || agyData.stat2Title || 'Your top mood this year',
     stat2Value: urlParams.get('stat2Value') || agyData.stat2Value || 'Iconic',
-    stat2Sub: urlParams.get('stat2Sub') || agyData.stat2Sub || 'runner-up: hungry',
-    letter: urlParams.get('letter') || agyData.letter || `To my sweetest Srishti,
+    stat2Sub: urlParams.get('stat2Sub') || agyData.stat2Sub || agyData.topMood || 'runner-up: hungry',
+    letter: urlParams.get('letter') || agyData.letter || agyData.birthdayLetter || `To my sweetest Srishti,
 
 Happiest birthday, my little sunshine! ♡
 
@@ -1080,7 +1100,9 @@ May this new chapter be gentle with you. May it bring you peaceful mornings, une
 I hope you laugh a little louder, smile a little brighter, believe in yourself a little more and find happiness even in the smallest things.
 
 Today, I just want you to feel loved, appreciated and celebrated because someone as precious as you deserves nothing less. 🤍`,
-    photo: urlParams.get('photo') || agyData.photo || 'assets/photos/srishti.jpg'
+    photo: urlParams.get('photo') || agyData.photo || agyData.photo1 || 'assets/photos/srishti.jpg',
+    photo2: urlParams.get('photo2') || agyData.photo2 || '',
+    photo3: urlParams.get('photo3') || agyData.photo3 || ''
   };
 
   // 1. Live Real-Time Clock on Lock Screen
@@ -1232,29 +1254,58 @@ Today, I just want you to feel loved, appreciated and celebrated because someone
 
   // 7. Apply Custom Photo to Gallery
   function applyCustomPhoto() {
-    if (!config.photo) return;
     const photosSection = document.getElementById('folio-section-6');
     if (!photosSection) return;
+    const figures = photosSection.querySelectorAll('figure');
 
-    // First card: display birthday person's photo
-    const firstImg = photosSection.querySelector('figure img');
-    if (firstImg) {
-      firstImg.src = config.photo;
-      firstImg.classList.remove('object-contain', 'p-5', '@3xl:p-8');
-      firstImg.classList.add('object-cover', 'rounded-xl');
-      firstImg.style.objectPosition = 'center 15%';
-      firstImg.style.border = '3px solid var(--fp-ink)';
-      firstImg.style.maxHeight = '340px';
+    // First card: display birthday person's main photo
+    const p1 = config.photo || config.photo1;
+    if (p1 && figures.length > 0) {
+      const firstImg = figures[0].querySelector('img');
+      if (firstImg) {
+        firstImg.src = p1;
+        firstImg.classList.remove('object-contain', 'p-5', '@3xl:p-8');
+        firstImg.classList.add('object-cover', 'rounded-xl');
+        firstImg.style.objectPosition = 'center 15%';
+        firstImg.style.border = '3px solid var(--fp-ink)';
+        firstImg.style.maxHeight = '340px';
+      }
+
+      const firstBadge = figures[0].querySelector('span.inline-block');
+      if (firstBadge) {
+        firstBadge.textContent = 'Birthday Star';
+      }
+
+      const firstCaption = figures[0].querySelector('figcaption');
+      if (firstCaption) {
+        firstCaption.textContent = `Our beautiful birthday star: ${config.receiverName} ✨`;
+      }
     }
 
-    const firstBadge = photosSection.querySelector('figure span.inline-block');
-    if (firstBadge) {
-      firstBadge.textContent = 'Birthday Star';
+    // Second card: display photo2 if provided
+    if (config.photo2 && figures.length > 1) {
+      const img2 = figures[1].querySelector('img');
+      if (img2) {
+        img2.src = config.photo2;
+        img2.classList.remove('object-contain', 'p-5', '@3xl:p-8');
+        img2.classList.add('object-cover', 'rounded-xl');
+        img2.style.objectPosition = 'center 15%';
+        img2.style.border = '3px solid var(--fp-ink)';
+        img2.style.maxHeight = '340px';
+      }
     }
 
-    const firstCaption = photosSection.querySelector('figure figcaption');
-    if (firstCaption) {
-      firstCaption.textContent = `Our beautiful birthday star: ${config.receiverName} ✨`;
+    // Third card: display photo3 if provided
+    if (config.photo3 && figures.length > 2) {
+      const img3 = figures[2].querySelector('img');
+      if (img3) {
+        img3.src = config.photo3;
+        img3.classList.remove('object-contain', 'p-5', '@3xl:p-8');
+        img3.classList.add('object-cover', 'rounded-xl');
+        img3.style.objectPosition = 'center 15%';
+        img3.style.border = '3px solid var(--fp-ink)';
+        img3.style.maxHeight = '340px';
+      }
     }
   }
 
@@ -1276,7 +1327,11 @@ Today, I just want you to feel loved, appreciated and celebrated because someone
     if (payload.stat1Sub || payload.mainCharacterDays) config.stat1Sub = payload.stat1Sub || payload.mainCharacterDays;
     if (payload.stat2Sub || payload.topMood) config.stat2Sub = payload.stat2Sub || payload.topMood;
     if (payload.letter || payload.birthdayLetter) config.letter = payload.letter || payload.birthdayLetter;
-    if (payload.photo || payload.photoUrl) config.photo = payload.photo || payload.photoUrl;
+    
+    const p1 = payload.photo || payload.photo1 || payload.photoUrl;
+    if (p1) config.photo = p1;
+    if (payload.photo2) config.photo2 = payload.photo2;
+    if (payload.photo3) config.photo3 = payload.photo3;
 
     applyBirthdayDate();
     applyPersonalizedName();
@@ -1285,6 +1340,8 @@ Today, I just want you to feel loved, appreciated and celebrated because someone
     applyCustomLetter();
     applyCustomPhoto();
   }
+
+  window.reapplyPersonalization = reapplyPersonalization;
 
   window.addEventListener('message', function (event) {
     if (event.data && event.data.type === 'AGY_INIT_DATA' && event.data.payload) {
