@@ -659,9 +659,51 @@ export default function AdminDashboard({ session, onLogout }) {
       refreshOrders(true);
     }, 10000);
 
+    // ── SW Message listener: receive NEW_ORDER from background Service Worker ──
+    // This fires even when the tab is in background (not visible)
+    const handleSWMessage = (event) => {
+      if (event.data?.type === "NEW_ORDER") {
+        const dbId = event.data.dbId;
+        if (dbId && !knownOrderIdsRef.current.has(dbId)) {
+          // Fetch the full order from Supabase and trigger alert
+          refreshOrders(false);
+        }
+      }
+    };
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("message", handleSWMessage);
+
+      // Tell SW the latest known order ID so it doesn't re-alert old orders
+      navigator.serviceWorker.ready.then((reg) => {
+        const knownArr = Array.from(knownOrderIdsRef.current);
+        if (knownArr.length > 0 && reg.active) {
+          reg.active.postMessage({
+            type: "SET_LAST_ORDER_ID",
+            id: knownArr[knownArr.length - 1]
+          });
+          reg.active.postMessage({ type: "START_POLLING" });
+        }
+      }).catch(() => {});
+
+      // Register periodic background sync if supported (Chrome 80+)
+      navigator.serviceWorker.ready.then(async (reg) => {
+        try {
+          if ("periodicSync" in reg) {
+            const perm = await navigator.permissions.query({ name: "periodic-background-sync" });
+            if (perm.state === "granted") {
+              await reg.periodicSync.register("check-orders", { minInterval: 15 * 60 * 1000 });
+            }
+          }
+        } catch (_) {}
+      }).catch(() => {});
+    }
+
     return () => {
       unsubscribeOrders();
       clearInterval(interval);
+      if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+        navigator.serviceWorker.removeEventListener("message", handleSWMessage);
+      }
     };
   }, [soundEnabled]);
 

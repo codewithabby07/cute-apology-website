@@ -74,37 +74,75 @@ if (fs.existsSync(vercelStaticDir)) {
   copyDir(path.join(__dirname, 'template-covers'), path.join(vercelStaticDir, 'template-covers'));
   copyDir(path.join(__dirname, 'birthday-wish-template'), path.join(vercelStaticDir, 'birthday-wish-template'));
   copyFile(path.join(__dirname, 'bundle.js'), path.join(vercelStaticDir, 'bundle.js'));
+  // Also copy ESM chunks so the module script works in production
+  copyDir(path.join(__dirname, 'chunks'), path.join(vercelStaticDir, 'chunks'));
 }
 
 // Build root bundle.js and dist/bundle.js
-Promise.all([
-  esbuild.build({
-    entryPoints: ['src/index.jsx'],
-    bundle: true,
-    minify: true,
-    format: 'iife',
-    target: 'es2020',
-    outfile: 'bundle.js',
-    define: {
-      'process.env.VITE_SUPABASE_URL': JSON.stringify(supabaseUrl),
-      'process.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(supabaseAnonKey)
-    }
-  }),
-  esbuild.build({
-    entryPoints: ['src/index.jsx'],
-    bundle: true,
-    minify: true,
-    format: 'iife',
-    target: 'es2020',
-    outfile: 'dist/bundle.js',
-    define: {
-      'process.env.VITE_SUPABASE_URL': JSON.stringify(supabaseUrl),
-      'process.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(supabaseAnonKey)
-    }
-  })
-]).then(() => {
+// Using code-splitting (esm format + splitting) to separate admin from public code
+const sharedDefine = {
+  'process.env.VITE_SUPABASE_URL': JSON.stringify(supabaseUrl),
+  'process.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(supabaseAnonKey)
+};
+
+async function buildAll() {
+  // 1. Build split chunks into /chunks/ and /dist/chunks/
+  //    This creates: bundle.js (entry), chunks/AdminDashboard-*.js, etc.
+  await Promise.all([
+    esbuild.build({
+      entryPoints: ['src/index.jsx'],
+      bundle: true,
+      minify: true,
+      splitting: true,
+      format: 'esm',
+      target: 'es2020',
+      outdir: 'chunks',
+      chunkNames: 'chunk-[hash]',
+      define: sharedDefine,
+      treeShaking: true,
+    }),
+    esbuild.build({
+      entryPoints: ['src/index.jsx'],
+      bundle: true,
+      minify: true,
+      splitting: true,
+      format: 'esm',
+      target: 'es2020',
+      outdir: 'dist/chunks',
+      chunkNames: 'chunk-[hash]',
+      define: sharedDefine,
+      treeShaking: true,
+    }),
+  ]);
+
+  // 2. Also build a single-file IIFE bundle.js for SW compatibility + older browsers
+  await Promise.all([
+    esbuild.build({
+      entryPoints: ['src/index.jsx'],
+      bundle: true,
+      minify: true,
+      format: 'iife',
+      target: 'es2020',
+      outfile: 'bundle.js',
+      define: sharedDefine,
+      treeShaking: true,
+    }),
+    esbuild.build({
+      entryPoints: ['src/index.jsx'],
+      bundle: true,
+      minify: true,
+      format: 'iife',
+      target: 'es2020',
+      outfile: 'dist/bundle.js',
+      define: sharedDefine,
+      treeShaking: true,
+    }),
+  ]);
+
   console.log('Build complete! Static assets and bundles prepared in root and dist/.');
-}).catch((err) => {
+}
+
+buildAll().catch((err) => {
   console.error('Build failed:', err);
   process.exit(1);
 });

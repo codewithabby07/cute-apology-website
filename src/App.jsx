@@ -1,10 +1,39 @@
-import React, { useState, useEffect } from "react";
-import CuteApologyApp from "./CuteApology.jsx";
-import PersonalizedView from "./components/PersonalizedView.jsx";
-import AdminLogin from "./components/Admin/AdminLogin.jsx";
-import AdminDashboard from "./components/Admin/AdminDashboard.jsx";
+import React, { useState, useEffect, lazy, Suspense } from "react";
 import { platformApi } from "./lib/supabase.js";
 import { Lock } from "lucide-react";
+
+// Lazy-load heavy components so the initial JS parse is minimal
+const CuteApologyApp = lazy(() => import("./CuteApology.jsx"));
+const PersonalizedView = lazy(() => import("./components/PersonalizedView.jsx"));
+const AdminLogin = lazy(() => import("./components/Admin/AdminLogin.jsx"));
+const AdminDashboard = lazy(() => import("./components/Admin/AdminDashboard.jsx"));
+
+// Minimal spinner shown while a lazy chunk is loading
+function ChunkLoader({ dark = false }) {
+  return (
+    <div
+      style={{
+        minHeight: "100dvh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        background: dark ? "#0f1117" : "#FBF5F4"
+      }}
+    >
+      <div
+        style={{
+          width: 36,
+          height: 36,
+          borderRadius: "50%",
+          border: "3px solid rgba(238,149,187,0.25)",
+          borderTopColor: "#d84b5a",
+          animation: "spin 0.7s linear infinite"
+        }}
+      />
+      <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+    </div>
+  );
+}
 
 function parseCurrentRoute() {
   if (typeof window === "undefined") {
@@ -91,29 +120,39 @@ export default function App() {
   // Render Admin Route
   if (route.type === "admin") {
     if (sessionChecking) {
-      return (
-        <div className="min-h-screen flex items-center justify-center bg-[#FBF5F4]">
-          <div className="w-8 h-8 border-3 border-[#EE95BB]/30 border-t-[#d84b5a] rounded-full animate-spin"></div>
-        </div>
-      );
+      return <ChunkLoader dark />;
     }
 
     if (!session) {
-      return <AdminLogin onLoginSuccess={(newSession) => setSession(newSession)} />;
+      return (
+        <Suspense fallback={<ChunkLoader dark />}>
+          <AdminLogin onLoginSuccess={(newSession) => setSession(newSession)} />
+        </Suspense>
+      );
     }
 
-    return <AdminDashboard session={session} onLogout={handleLogout} />;
+    return (
+      <Suspense fallback={<ChunkLoader dark />}>
+        <AdminDashboard session={session} onLogout={handleLogout} />
+      </Suspense>
+    );
   }
 
   // Render Personalized Apology Route (/p/:slug)
   if (route.type === "personalized") {
-    return <PersonalizedView slug={route.slug} />;
+    return (
+      <Suspense fallback={<ChunkLoader />}>
+        <PersonalizedView slug={route.slug} />
+      </Suspense>
+    );
   }
 
   // Render Home Template (Original Cute Apology Website)
   return (
     <div className="relative">
-      <CuteApologyApp />
+      <Suspense fallback={<ChunkLoader />}>
+        <CuteApologyApp />
+      </Suspense>
 
       {/* Discreet Admin Quick-Access Shortcut Button in top-left */}
       <a

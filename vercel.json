@@ -11,8 +11,29 @@
       "destination": "/index.html"
     },
     {
-      "source": "/((?!assets/|birthday-wish-template/|intro.gif|logo.webp|bundle.js|styles.css|.*\\..*).*)",
+      "source": "/((?!assets/|birthday-wish-template/|chunks/|intro.gif|logo.webp|bundle.js|styles.css|.*\\..*).*)",
       "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Service-Worker-Allowed", "value": "/" }
+      ]
+    },
+    {
+      "source": "/chunks/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/bundle.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400" }
+      ]
     }
   ]
 }

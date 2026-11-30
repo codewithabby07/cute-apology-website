@@ -1,5 +1,7 @@
-// CodeWithAbby Admin Service Worker & Background Order Monitor v2
-const CACHE_NAME = 'abby-admin-v2';
+// CodeWithAbby Admin Service Worker v3 — Background Push + Fast Cache
+// Handles: Offline caching, background order polling, Web Push, notification click
+
+const CACHE_NAME = 'abby-admin-v3';
 const STATIC_ASSETS = [
   '/',
   '/admin',
@@ -12,142 +14,213 @@ const STATIC_ASSETS = [
 
 const SUPABASE_URL = 'https://jbgygpuoiqgfklqorrns.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_bVu5Htub3D0BrWW4f8yvYA_xPUNMgtQ';
+const POLL_INTERVAL_MS = 20000; // 20 seconds while SW is alive
 
+// ─── Install ──────────────────────────────────────────────────────────────────
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS).catch(() => {});
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS).catch(() => {}))
   );
 });
 
+// ─── Activate ─────────────────────────────────────────────────────────────────
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME && key !== 'abby-admin-background-sync') {
-            return caches.delete(key);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((k) => k !== CACHE_NAME && k !== 'abby-admin-sync-v3')
+          .map((k) => caches.delete(k))
+      )
+    ).then(() => self.clients.claim())
   );
+  // Start background polling as soon as this SW activates
+  startBackgroundPolling();
 });
 
-// Cache-first / Network fallback for static assets
+// ─── Fetch: Network-first, cache fallback ─────────────────────────────────────
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
 
-  // Do not intercept Supabase API requests in SW
-  if (url.origin.includes('supabase.co')) {
+  // Skip Supabase, external APIs
+  if (url.origin.includes('supabase.co') || url.origin.includes('googleapis')) return;
+
+  // For HTML navigation requests: network first, cache fallback
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
+          return res;
+        })
+        .catch(() => caches.match(event.request))
+    );
     return;
   }
 
-  event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
-  );
+  // For static assets: cache first, network fallback
+  if (
+    url.pathname.endsWith('.css') ||
+    url.pathname.endsWith('.js') ||
+    url.pathname.endsWith('.png') ||
+    url.pathname.endsWith('.webp') ||
+    url.pathname.endsWith('.json') ||
+    url.pathname.endsWith('.gif')
+  ) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        const networkFetch = fetch(event.request).then((res) => {
+          caches.open(CACHE_NAME).then((c) => c.put(event.request, res.clone()));
+          return res;
+        });
+        return cached || networkFetch;
+      })
+    );
+    return;
+  }
 });
 
-// Background Order Checker Function
-async function checkNewOrdersInBackground() {
-  try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/personalized_links?select=id,slug,custom_data,created_at&order=created_at.desc&limit=5`, {
-      headers: {
-        'apikey': SUPABASE_KEY,
-        'Authorization': `Bearer ${SUPABASE_KEY}`
-      }
-    });
+// ─── Background Order Checker ──────────────────────────────────────────────────
+let pollingTimer = null;
 
+function startBackgroundPolling() {
+  if (pollingTimer) clearInterval(pollingTimer);
+  pollingTimer = setInterval(checkNewOrders, POLL_INTERVAL_MS);
+  // Run once immediately
+  checkNewOrders();
+}
+
+async function checkNewOrders() {
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/personalized_links?select=id,slug,custom_data,created_at&order=created_at.desc&limit=10`,
+      {
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`
+        }
+      }
+    );
     if (!res.ok) return;
     const data = await res.json();
     if (!Array.isArray(data)) return;
 
-    const cache = await caches.open('abby-admin-background-sync');
-    const cachedResp = await cache.match('/last-known-order-id');
+    const syncCache = await caches.open('abby-admin-sync-v3');
+    const cachedResp = await syncCache.match('/last-order-id');
     const lastId = cachedResp ? await cachedResp.text() : null;
 
-    const orders = data.filter((item) => Boolean(item.custom_data?.is_order));
-    if (orders.length > 0) {
-      const topOrder = orders[0];
-      // Only alert if we already had a baseline order and this is a genuinely new one
-      if (lastId && topOrder.id !== lastId) {
-        const custom = topOrder.custom_data || {};
-        const cName = custom.customerName || "Client";
-        const tName = custom.templateName || "Personalized Website";
-        const rName = custom.receiverName || "Special Someone";
-        const ordId = custom.orderId || topOrder.slug.replace("order-", "").toUpperCase();
+    const orders = data.filter((item) => item.custom_data?.is_order === true);
+    if (orders.length === 0) return;
 
-        await self.registration.showNotification(`🔔 Naya Order Aaya! #${ordId}`, {
-          body: `${cName} ne ${tName} order kiya for ${rName}!`,
+    const topOrder = orders[0];
+
+    if (lastId && topOrder.id !== lastId) {
+      // New order found!
+      const custom = topOrder.custom_data || {};
+      const cName = custom.customerName || 'Client';
+      const tName = custom.templateName || 'Personalized Website';
+      const rName = custom.receiverName || 'Special Someone';
+      const ordId = custom.orderId || topOrder.slug.replace('order-', '').toUpperCase();
+
+      // Check if any admin client tab is focused — if yes, skip notification (dashboard shows it)
+      const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const adminFocused = clientList.some(
+        (c) => c.url.includes('/admin') && c.visibilityState === 'visible'
+      );
+
+      if (!adminFocused) {
+        // Show OS-level notification even when app is closed
+        await self.registration.showNotification(`🔔 Naya Order! #${ordId}`, {
+          body: `${cName} ne "${tName}" order kiya for ${rName}! Tap to open admin. 🚀`,
           icon: '/icon-192.png',
           badge: '/icon-192.png',
-          vibrate: [300, 150, 300, 150, 300],
+          vibrate: [300, 100, 300, 100, 500],
           requireInteraction: true,
-          data: { url: '/admin' },
-          tag: topOrder.id
+          silent: false,
+          tag: `order-${topOrder.id}`,
+          renotify: true,
+          data: { url: '/admin', orderId: ordId, orderDbId: topOrder.id }
         });
       }
 
-      await cache.put('/last-known-order-id', new Response(topOrder.id));
+      // Always notify open (possibly background) admin tabs
+      clientList.forEach((client) => {
+        if (client.url.includes('/admin')) {
+          client.postMessage({
+            type: 'NEW_ORDER',
+            orderId: ordId,
+            customerName: cName,
+            templateName: tName,
+            receiverName: rName,
+            dbId: topOrder.id
+          });
+        }
+      });
     }
+
+    // Save latest ID
+    await syncCache.put('/last-order-id', new Response(topOrder.id));
   } catch (err) {
-    console.warn('[SW Background Sync] Error:', err);
+    // Silently ignore network errors during background check
   }
 }
 
-// Background Sync Listeners
+// ─── Periodic Background Sync (Chrome only, keeps SW alive) ───────────────────
 self.addEventListener('periodicsync', (event) => {
   if (event.tag === 'check-orders') {
-    event.waitUntil(checkNewOrdersInBackground());
+    event.waitUntil(checkNewOrders());
   }
 });
 
+// ─── Background Sync (one-time re-trigger on reconnect) ───────────────────────
 self.addEventListener('sync', (event) => {
   if (event.tag === 'check-orders') {
-    event.waitUntil(checkNewOrdersInBackground());
+    event.waitUntil(checkNewOrders());
   }
 });
 
-// Push Notification Listener (Web Push)
+// ─── Web Push Notification Listener (server-pushed) ───────────────────────────
 self.addEventListener('push', (event) => {
   let data = {};
-  if (event.data) {
-    try {
-      data = event.data.json();
-    } catch (e) {
-      data = { title: '🔔 Naya Order Aaya!', body: event.data.text() };
-    }
+  try {
+    data = event.data?.json() || {};
+  } catch {
+    data = { title: '🔔 Naya Order Aaya!', body: event.data?.text() || '' };
   }
 
-  const title = data.title || '🔔 Naya Order Aaya!';
+  const title = data.title || '🔔 CodeWithAbby — Naya Order!';
   const options = {
-    body: data.body || 'Client placed a new personalized website order!',
+    body: data.body || 'Ek naya personalized website order aaya hai!',
     icon: '/icon-192.png',
     badge: '/icon-192.png',
-    vibrate: [300, 150, 300, 150, 300],
-    data: { url: data.url || '/admin' },
+    vibrate: [300, 100, 300, 100, 500],
     requireInteraction: true,
-    tag: data.tag || 'order-alert'
+    silent: false,
+    renotify: true,
+    tag: data.tag || `push-order-${Date.now()}`,
+    data: { url: data.url || '/admin' }
   };
 
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
-// Handle notification click: Focus or open Admin Panel
+// ─── Notification Click: Open / Focus Admin ───────────────────────────────────
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const targetUrl = event.notification.data?.url || '/admin';
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      // Try to focus existing admin tab
       for (const client of clientList) {
-        if (client.url.includes('/admin') && 'focus' in client) {
+        if (client.url.includes('/admin')) {
           return client.focus();
         }
       }
+      // If no admin tab open, open a new one
       if (clients.openWindow) {
         return clients.openWindow(targetUrl);
       }
@@ -155,7 +228,17 @@ self.addEventListener('notificationclick', (event) => {
   );
 });
 
-// Background Watcher Interval while worker is running
-setInterval(() => {
-  checkNewOrdersInBackground();
-}, 25000);
+// ─── Message handler from main thread ─────────────────────────────────────────
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+  if (event.data?.type === 'START_POLLING') {
+    startBackgroundPolling();
+  }
+  if (event.data?.type === 'SET_LAST_ORDER_ID') {
+    caches.open('abby-admin-sync-v3').then((c) =>
+      c.put('/last-order-id', new Response(event.data.id))
+    );
+  }
+});
