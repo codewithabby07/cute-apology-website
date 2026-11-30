@@ -28,7 +28,14 @@ import {
   Share2,
   Upload,
   Image as ImageIcon,
-  X
+  X,
+  Inbox,
+  Download,
+  ZoomIn,
+  Phone,
+  Clock,
+  MessageSquare,
+  FileText
 } from "lucide-react";
 
 /**
@@ -223,7 +230,14 @@ export default function AdminDashboard({ session, onLogout }) {
   const [deletingLink, setDeletingLink] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Load links from Supabase
+  // Client Orders State
+  const [orders, setOrders] = useState([]);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [orderStatusFilter, setOrderStatusFilter] = useState("all");
+  const [orderSearchQuery, setOrderSearchQuery] = useState("");
+  const [selectedPhotoModal, setSelectedPhotoModal] = useState(null);
+
+  // Load links and client orders from Supabase
   const refreshLinks = async () => {
     try {
       setLoading(true);
@@ -236,19 +250,112 @@ export default function AdminDashboard({ session, onLogout }) {
     }
   };
 
+  const refreshOrders = async () => {
+    try {
+      setOrdersLoading(true);
+      const data = await platformApi.listAllOrders();
+      setOrders(data || []);
+      setOrdersLoading(false);
+    } catch (err) {
+      console.error("Error loading orders:", err);
+      setOrdersLoading(false);
+    }
+  };
+
   useEffect(() => {
     refreshLinks();
+    refreshOrders();
   }, []);
 
-  // Top Metrics (Simple & Clean: Total Templates, Total Links, Active, Views)
+  const handleGenerateFromOrder = (order) => {
+    const custom = order.custom_data || {};
+    const tplId = order.template_id || custom.templateId || "birthday-wish";
+    const customization = custom.customization || {};
+    const photos = custom.photos || [];
+
+    setSelectedTemplate(tplId);
+    setDynamicFormData({
+      ...customization,
+      receiverName: order.receiver_name || customization.receiverName || "",
+      senderName: order.sender_name || customization.senderName || "",
+      photo: (photos.length > 0 && photos[0].dataUrl) ? photos[0].dataUrl : (customization.photo || ""),
+      photo2: (photos.length > 1 && photos[1].dataUrl) ? photos[1].dataUrl : (customization.photo2 || ""),
+      photo3: (photos.length > 2 && photos[2].dataUrl) ? photos[2].dataUrl : (customization.photo3 || "")
+    });
+
+    const cleanRec = (order.receiver_name || "surprise").toLowerCase().replace(/[^a-z0-9]/g, "");
+    setCustomSlug(`${cleanRec}-${Date.now().toString().slice(-4)}`);
+
+    setActiveTab("create");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleToggleOrderStatus = async (order, newStatus) => {
+    try {
+      await platformApi.updateOrderStatus(order.id, newStatus);
+      await refreshOrders();
+    } catch (e) {
+      console.error("Error updating order status:", e);
+    }
+  };
+
+  const handleDeleteOrder = async (order) => {
+    const orderId = order.custom_data?.orderId || order.slug;
+    if (!confirm(`Are you sure you want to delete order #${orderId}?`)) return;
+    try {
+      await platformApi.deleteLink(order.id);
+      await refreshOrders();
+    } catch (e) {
+      console.error("Error deleting order:", e);
+    }
+  };
+
+  // Top Metrics (Simple & Clean: Total Templates, Orders, Total Links, Active, Views)
   const metrics = useMemo(() => {
     const totalTemplates = templates.length;
+    const totalOrders = orders.length;
+    const pendingOrders = orders.filter(
+      (o) => o.custom_data?.status === "pending" || !o.custom_data?.status
+    ).length;
     const totalLinks = links.length;
     const activeLinks = links.filter((l) => l.is_active).length;
     const inactiveLinks = totalLinks - activeLinks;
     const totalViews = links.reduce((acc, curr) => acc + (curr.views_count || 0), 0);
-    return { totalTemplates, totalLinks, activeLinks, inactiveLinks, totalViews };
-  }, [templates, links]);
+    return {
+      totalTemplates,
+      totalOrders,
+      pendingOrders,
+      totalLinks,
+      activeLinks,
+      inactiveLinks,
+      totalViews
+    };
+  }, [templates, links, orders]);
+
+  // Filtered client orders
+  const filteredOrders = useMemo(() => {
+    const q = orderSearchQuery.toLowerCase().trim();
+    return orders.filter((ord) => {
+      const custom = ord.custom_data || {};
+      const status = custom.status || "pending";
+      const matchStatus =
+        orderStatusFilter === "all" || status === orderStatusFilter;
+      if (!matchStatus) return false;
+
+      const orderId = (custom.orderId || ord.slug || "").toLowerCase();
+      const customer = (ord.sender_name || custom.customerName || "").toLowerCase();
+      const receiver = (ord.receiver_name || custom.receiverName || "").toLowerCase();
+      const tplName = (custom.templateName || ord.template_id || "").toLowerCase();
+
+      return (
+        !q ||
+        orderId.includes(q) ||
+        customer.includes(q) ||
+        receiver.includes(q) ||
+        tplName.includes(q)
+      );
+    });
+  }, [orders, orderStatusFilter, orderSearchQuery]);
 
   // Filter links for ONLY the currently selected template tab
   const currentTemplateLinks = useMemo(() => {
@@ -442,14 +549,26 @@ export default function AdminDashboard({ session, onLogout }) {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
         {/* Top Summary Metrics */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#f1dede] shadow-xs">
-            <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider block">
-              Total Templates
-            </span>
-            <div className="text-xl sm:text-2xl font-bold text-gray-900 mt-1">
-              {metrics.totalTemplates}
+          <div
+            onClick={() => setActiveTab("orders")}
+            className="bg-white p-4 sm:p-5 rounded-2xl border border-[#f1dede] shadow-xs cursor-pointer hover:border-[#d84b5a]/40 transition group"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider block">
+                Client Orders
+              </span>
+              {metrics.pendingOrders > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-red-100 text-red-600 font-bold">
+                  {metrics.pendingOrders} New
+                </span>
+              )}
             </div>
-            <span className="text-[11px] text-gray-500 mt-0.5 block">Catalog</span>
+            <div className="text-xl sm:text-2xl font-bold text-gray-900 mt-1 flex items-center gap-2">
+              <Inbox className="w-5 h-5 text-[#d84b5a]" /> {metrics.totalOrders}
+            </div>
+            <span className="text-[11px] text-gray-500 mt-0.5 block">
+              {metrics.pendingOrders > 0 ? `${metrics.pendingOrders} pending requests` : "All fulfilled"}
+            </span>
           </div>
 
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#f1dede] shadow-xs">
@@ -486,10 +605,26 @@ export default function AdminDashboard({ session, onLogout }) {
         </div>
 
         {/* Primary Page Navigation Tabs */}
-        <div className="flex border-b border-[#f1dede] gap-4 sm:gap-8">
+        <div className="flex border-b border-[#f1dede] gap-4 sm:gap-8 overflow-x-auto">
+          <button
+            onClick={() => setActiveTab("orders")}
+            className={`pb-3 text-sm font-semibold transition border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+              activeTab === "orders"
+                ? "border-[#d84b5a] text-[#d84b5a]"
+                : "border-transparent text-gray-500 hover:text-gray-800"
+            }`}
+          >
+            <Inbox className="w-4 h-4" /> Client Orders & Requests ({orders.length})
+            {metrics.pendingOrders > 0 && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] bg-red-500 text-white font-bold animate-pulse">
+                {metrics.pendingOrders} New
+              </span>
+            )}
+          </button>
+
           <button
             onClick={() => setActiveTab("links")}
-            className={`pb-3 text-sm font-semibold transition border-b-2 flex items-center gap-2 ${
+            className={`pb-3 text-sm font-semibold transition border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer ${
               activeTab === "links"
                 ? "border-[#d84b5a] text-[#d84b5a]"
                 : "border-transparent text-gray-500 hover:text-gray-800"
@@ -500,7 +635,7 @@ export default function AdminDashboard({ session, onLogout }) {
 
           <button
             onClick={() => setActiveTab("create")}
-            className={`pb-3 text-sm font-semibold transition border-b-2 flex items-center gap-2 ${
+            className={`pb-3 text-sm font-semibold transition border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer ${
               activeTab === "create"
                 ? "border-[#d84b5a] text-[#d84b5a]"
                 : "border-transparent text-gray-500 hover:text-gray-800"
@@ -511,7 +646,7 @@ export default function AdminDashboard({ session, onLogout }) {
 
           <button
             onClick={() => setActiveTab("templates")}
-            className={`pb-3 text-sm font-semibold transition border-b-2 flex items-center gap-2 ${
+            className={`pb-3 text-sm font-semibold transition border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer ${
               activeTab === "templates"
                 ? "border-[#d84b5a] text-[#d84b5a]"
                 : "border-transparent text-gray-500 hover:text-gray-800"
@@ -520,6 +655,286 @@ export default function AdminDashboard({ session, onLogout }) {
             All Templates ({templates.length})
           </button>
         </div>
+
+        {/* ============================================================================== */}
+        {/* TAB 0: CLIENT ORDERS & CUSTOMIZATION REQUESTS FROM CODEWITHABBY WEBSITE        */}
+        {/* ============================================================================== */}
+        {activeTab === "orders" && (
+          <div className="space-y-6">
+            {/* Header with Search & Status Filter */}
+            <div className="bg-white p-4 rounded-2xl border border-[#f1dede] shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-gray-900 font-['Playfair_Display'] flex items-center gap-2">
+                  <Inbox className="w-5 h-5 text-[#d84b5a]" /> Client Orders & Customization Requests
+                </h2>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Orders submitted on CodeWithAbby with customer messages, custom notes & uploaded photos.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                {/* Search */}
+                <div className="relative flex-1 sm:w-60">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+                  <input
+                    type="text"
+                    value={orderSearchQuery}
+                    onChange={(e) => setOrderSearchQuery(e.target.value)}
+                    placeholder="Search by Order ID or name..."
+                    className="w-full pl-9 pr-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
+                  />
+                </div>
+
+                {/* Filter */}
+                <select
+                  value={orderStatusFilter}
+                  onChange={(e) => setOrderStatusFilter(e.target.value)}
+                  className="px-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none text-gray-700 cursor-pointer"
+                >
+                  <option value="all">All Orders ({orders.length})</option>
+                  <option value="pending">
+                    Pending ({orders.filter((o) => o.custom_data?.status === "pending" || !o.custom_data?.status).length})
+                  </option>
+                  <option value="completed">
+                    Completed ({orders.filter((o) => o.custom_data?.status === "completed").length})
+                  </option>
+                </select>
+
+                <button
+                  type="button"
+                  onClick={refreshOrders}
+                  className="px-3 py-1.5 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition cursor-pointer"
+                  title="Refresh Orders"
+                >
+                  Refresh
+                </button>
+              </div>
+            </div>
+
+            {/* Orders List */}
+            {ordersLoading ? (
+              <div className="bg-white rounded-3xl p-12 text-center border border-[#f1dede]">
+                <div className="w-8 h-8 border-3 border-[#EE95BB]/30 border-t-[#d84b5a] rounded-full animate-spin mx-auto mb-3"></div>
+                <p className="text-xs text-gray-500">Loading incoming client orders...</p>
+              </div>
+            ) : filteredOrders.length === 0 ? (
+              <div className="bg-white rounded-3xl p-12 text-center border border-[#f1dede] shadow-xs">
+                <div className="w-14 h-14 rounded-2xl bg-pink-50 text-[#d84b5a] flex items-center justify-center mx-auto mb-3">
+                  <Inbox className="w-7 h-7" />
+                </div>
+                <h3 className="text-base font-bold text-gray-900 mb-1">No Orders Found</h3>
+                <p className="text-xs text-gray-500 max-w-sm mx-auto mb-4">
+                  {orderSearchQuery || orderStatusFilter !== "all"
+                    ? "No orders match your search filters."
+                    : "When a customer submits an order on the CodeWithAbby website, their full message, custom letter, notes, and photos will appear right here!"}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {filteredOrders.map((ord) => {
+                  const custom = ord.custom_data || {};
+                  const orderId = custom.orderId || ord.slug.replace("order-", "").toUpperCase();
+                  const tpl = getTemplate(ord.template_id || custom.templateId);
+                  const isCompleted = custom.status === "completed";
+                  const photos = custom.photos || [];
+                  const customization = custom.customization || {};
+
+                  return (
+                    <div
+                      key={ord.id}
+                      className="bg-white rounded-3xl p-5 sm:p-6 border border-[#f1dede] shadow-xs hover:shadow-md transition-all space-y-4"
+                    >
+                      {/* Top Bar: Order ID, Status, Timestamp */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-100">
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-gray-100 text-gray-800 border border-gray-200">
+                            #{orderId}
+                          </span>
+                          <span className="text-xs font-bold text-gray-900">
+                            {custom.templateName || tpl.name}
+                          </span>
+                          <span className="text-[10px] bg-pink-50 text-[#d84b5a] px-2 py-0.5 rounded-full font-medium">
+                            {tpl.category}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold flex items-center gap-1 ${
+                              isCompleted
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : "bg-amber-50 text-amber-700 border border-amber-200"
+                            }`}
+                          >
+                            <Clock className="w-3 h-3" />
+                            {isCompleted ? "Completed" : "Pending Fulfillment"}
+                          </span>
+
+                          <span className="text-[11px] text-gray-400">
+                            {ord.created_at ? new Date(ord.created_at).toLocaleString() : "Just now"}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Customer Info & WhatsApp */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-gray-50/70 border border-gray-100 text-xs">
+                        <div>
+                          <span className="text-gray-400 block text-[10px] uppercase font-semibold">Customer (From)</span>
+                          <span className="font-bold text-gray-800">{ord.sender_name || custom.customerName || "Customer"}</span>
+                        </div>
+                        <div>
+                          <span className="text-gray-400 block text-[10px] uppercase font-semibold">Recipient (For)</span>
+                          <span className="font-bold text-gray-800">{ord.receiver_name || custom.receiverName || "Recipient"}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <span className="text-gray-400 block text-[10px] uppercase font-semibold">Order Price</span>
+                            <span className="font-bold text-emerald-600">{custom.price || "₹99"}</span>
+                          </div>
+                          {custom.customerPhone && (
+                            <a
+                              href={`https://wa.me/${custom.customerPhone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(`Hey ${ord.sender_name}! I saw your order #${orderId} on CodeWithAbby. Working on your website now! 🚀`)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 flex items-center gap-1 transition text-[11px]"
+                            >
+                              <Phone className="w-3 h-3" /> WhatsApp
+                            </a>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Customization Details: What to change */}
+                      <div className="space-y-2">
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#d84b5a] flex items-center gap-1.5">
+                          <FileText className="w-3.5 h-3.5" /> What to change (Customization Messages)
+                        </span>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                          {Object.entries(customization).map(([k, v]) => {
+                            if (!v || typeof v === "object" || k === "photo" || k === "photo2" || k === "photo3") return null;
+                            const isLong = String(v).length > 60 || String(v).includes("\n");
+                            return (
+                              <div
+                                key={k}
+                                className={`p-2.5 rounded-xl border border-gray-100 bg-white ${
+                                  isLong ? "sm:col-span-2 bg-pink-50/20 border-pink-100" : ""
+                                }`}
+                              >
+                                <span className="text-[10px] font-semibold text-gray-400 uppercase block mb-0.5">
+                                  {k.replace(/([A-Z])/g, " $1")}
+                                </span>
+                                <p className="text-gray-800 whitespace-pre-wrap font-medium leading-relaxed">
+                                  {String(v)}
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Attached Photos Gallery */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold uppercase tracking-wider text-gray-700 flex items-center gap-1.5">
+                            <ImageIcon className="w-3.5 h-3.5 text-[#d84b5a]" />
+                            Customer Attached Photos ({photos.length})
+                          </span>
+                          {photos.length > 0 && (
+                            <span className="text-[11px] text-emerald-600 font-medium">
+                              ✓ All {photos.length} photos delivered & saved
+                            </span>
+                          )}
+                        </div>
+
+                        {photos.length === 0 ? (
+                          <div className="p-3 rounded-xl bg-gray-50 border border-gray-100 text-xs text-gray-400 italic">
+                            No photos attached by customer (customer chose template default illustrations).
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            {photos.map((p, pIdx) => (
+                              <div
+                                key={pIdx}
+                                className="group relative aspect-square rounded-2xl overflow-hidden border border-gray-200 bg-gray-100 shadow-2xs"
+                              >
+                                <img
+                                  src={p.dataUrl}
+                                  alt={p.name || `Photo ${pIdx + 1}`}
+                                  className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                                />
+
+                                {/* Overlay on hover */}
+                                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2 p-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedPhotoModal({ url: p.dataUrl, name: p.name || `Photo ${pIdx + 1}` })}
+                                    className="p-1.5 rounded-lg bg-white/90 text-gray-800 hover:bg-white text-xs font-semibold flex items-center gap-1 shadow-sm cursor-pointer"
+                                    title="View Fullscreen"
+                                  >
+                                    <ZoomIn className="w-3.5 h-3.5" />
+                                  </button>
+
+                                  <a
+                                    href={p.dataUrl}
+                                    download={p.name || `order-${orderId}-photo-${pIdx + 1}.jpg`}
+                                    className="p-1.5 rounded-lg bg-[#d84b5a] text-white hover:bg-[#c33d4b] text-xs font-semibold flex items-center gap-1 shadow-sm cursor-pointer"
+                                    title="Download Photo"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />
+                                  </a>
+                                </div>
+
+                                <span className="absolute bottom-0 inset-x-0 bg-black/60 text-[10px] text-white px-2 py-0.5 truncate text-center">
+                                  {p.name || `Photo ${pIdx + 1}`}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Order Action Buttons */}
+                      <div className="pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleGenerateFromOrder(ord)}
+                            className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#d84b5a] to-[#EE95BB] hover:from-[#c33d4b] hover:to-[#df7ba4] text-white text-xs font-semibold tracking-wide flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" /> ⚡ 1-Click Generate Client Link
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleToggleOrderStatus(ord, isCompleted ? "pending" : "completed")}
+                            className={`px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${
+                              isCompleted
+                                ? "border-gray-200 text-gray-600 hover:bg-gray-50"
+                                : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                            }`}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            {isCompleted ? "Mark as Pending" : "Mark as Completed"}
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteOrder(ord)}
+                          className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition cursor-pointer"
+                          title="Delete Order"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* ============================================================================== */}
         {/* TAB 1: PERSONALIZED LINKS (DROPDOWN WITH ARROW TO CHANGE TEMPLATE)             */}
@@ -1289,6 +1704,51 @@ export default function AdminDashboard({ session, onLogout }) {
               >
                 {deleting ? "Deleting..." : "Yes, Delete Link"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================================== */}
+      {/* FULLSCREEN PHOTO LIGHTBOX MODAL                                                */}
+      {/* ============================================================================== */}
+      {selectedPhotoModal && (
+        <div
+          onClick={() => setSelectedPhotoModal(null)}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 cursor-zoom-out"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-4xl max-h-[92vh] w-full bg-neutral-900 rounded-3xl p-4 border border-white/20 shadow-2xl flex flex-col items-center cursor-default"
+          >
+            <div className="w-full flex items-center justify-between pb-3 mb-2 border-b border-white/10 text-white">
+              <span className="text-xs font-mono font-medium truncate max-w-xs sm:max-w-md">
+                {selectedPhotoModal.name}
+              </span>
+              <div className="flex items-center gap-2">
+                <a
+                  href={selectedPhotoModal.url}
+                  download={selectedPhotoModal.name || "customer-photo.jpg"}
+                  className="px-3 py-1.5 rounded-xl bg-[#d84b5a] hover:bg-[#c33d4b] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" /> Download Full Photo
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPhotoModal(null)}
+                  className="p-1.5 rounded-full bg-white/10 text-neutral-300 hover:text-white hover:bg-white/20 transition cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="max-h-[75vh] w-full overflow-hidden rounded-2xl flex items-center justify-center bg-black/50 p-2">
+              <img
+                src={selectedPhotoModal.url}
+                alt={selectedPhotoModal.name}
+                className="max-h-[72vh] max-w-full object-contain rounded-xl shadow-lg"
+              />
             </div>
           </div>
         </div>

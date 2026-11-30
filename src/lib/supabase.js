@@ -255,6 +255,7 @@ export const platformApi = {
 
   // --- Admin Link Operations ---
   async listAllLinks() {
+    let all = [];
     if (isConfigured && supabase) {
       try {
         const { data, error } = await supabase
@@ -264,14 +265,82 @@ export const platformApi = {
 
         if (!error && data) {
           saveStoredLinks(data);
-          return data;
+          all = data;
         }
       } catch (err) {
         console.warn("Supabase fetch failed, falling back to local storage cache:", err);
       }
     }
 
-    return getStoredLinks().sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    if (all.length === 0) {
+      all = getStoredLinks();
+    }
+
+    // Filter out client orders from personalized client links list
+    return all.filter(l => !l.custom_data?.is_order).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  },
+
+  // --- Client Orders Management ---
+  async listAllOrders() {
+    let all = [];
+    if (isConfigured && supabase) {
+      try {
+        const { data, error } = await supabase
+          .from("personalized_links")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (!error && data) {
+          saveStoredLinks(data);
+          all = data;
+        }
+      } catch (err) {
+        console.warn("Supabase fetch orders failed:", err);
+      }
+    }
+
+    if (all.length === 0) {
+      all = getStoredLinks();
+    }
+
+    return all.filter(l => Boolean(l.custom_data?.is_order)).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  },
+
+  async updateOrderStatus(idOrSlug, newStatus) {
+    if (isConfigured && supabase) {
+      try {
+        const { data: current } = await supabase
+          .from("personalized_links")
+          .select("custom_data")
+          .or(`id.eq.${idOrSlug},slug.eq.${idOrSlug}`)
+          .single();
+
+        if (current) {
+          const updatedCustom = {
+            ...current.custom_data,
+            status: newStatus,
+            updatedAt: new Date().toISOString()
+          };
+
+          await supabase
+            .from("personalized_links")
+            .update({ custom_data: updatedCustom })
+            .or(`id.eq.${idOrSlug},slug.eq.${idOrSlug}`);
+        }
+      } catch (e) {}
+    }
+
+    const links = getStoredLinks();
+    const idx = links.findIndex(l => l.id === idOrSlug || l.slug === idOrSlug);
+    if (idx !== -1) {
+      links[idx].custom_data = {
+        ...(links[idx].custom_data || {}),
+        status: newStatus,
+        updatedAt: new Date().toISOString()
+      };
+      saveStoredLinks(links);
+      return links[idx];
+    }
   },
 
   async createPersonalizedLink({ templateId, senderName, receiverName, customSlug, customData }) {
