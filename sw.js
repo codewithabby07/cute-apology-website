@@ -133,8 +133,8 @@ async function checkNewOrders() {
 
       if (!adminFocused) {
         // Show OS-level notification even when app is closed
-        await self.registration.showNotification(`🔔 Naya Order! #${ordId}`, {
-          body: `${cName} ne "${tName}" order kiya for ${rName}! Tap to open admin. 🚀`,
+        await self.registration.showNotification(`🔔 New Order! #${ordId}`, {
+          body: `${cName} ordered "${tName}" for ${rName}! Tap to open admin. 🚀`,
           icon: '/icon-192.png',
           badge: '/icon-192.png',
           vibrate: [300, 100, 300, 100, 500],
@@ -188,12 +188,12 @@ self.addEventListener('push', (event) => {
   try {
     data = event.data?.json() || {};
   } catch {
-    data = { title: '🔔 Naya Order Aaya!', body: event.data?.text() || '' };
+    data = { title: '🔔 New Order!', body: event.data?.text() || '' };
   }
 
-  const title = data.title || '🔔 CodeWithAbby — Naya Order!';
+  const title = data.title || '🔔 CodeWithAbby — New Order!';
   const options = {
-    body: data.body || 'Ek naya personalized website order aaya hai!',
+    body: data.body || 'A new personalized website order has been placed!',
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     vibrate: [300, 100, 300, 100, 500],

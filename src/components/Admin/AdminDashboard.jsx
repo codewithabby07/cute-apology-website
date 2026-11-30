@@ -443,8 +443,8 @@ export default function AdminDashboard({ session, onLogout }) {
       try {
         if (navigator.serviceWorker?.controller) {
           navigator.serviceWorker.ready.then((reg) => {
-            reg.showNotification(`🔔 Naya Order Aaya! #${ordId}`, {
-              body: `${cName} ne ${tName} order kiya for ${rName}!`,
+            reg.showNotification(`🔔 New Order! #${ordId}`, {
+              body: `${cName} ordered "${tName}" for ${rName}! Tap to open admin. 🚀`,
               icon: "/icon-192.png",
               badge: "/icon-192.png",
               vibrate: [300, 150, 300, 150, 300],
@@ -453,8 +453,8 @@ export default function AdminDashboard({ session, onLogout }) {
             });
           });
         } else {
-          new Notification(`🔔 Naya Order Aaya! #${ordId}`, {
-            body: `${cName} ne ${tName} order kiya for ${rName}!`,
+          new Notification(`🔔 New Order! #${ordId}`, {
+            body: `${cName} ordered "${tName}" for ${rName}!`,
             icon: "/icon-192.png"
           });
         }
@@ -514,7 +514,7 @@ export default function AdminDashboard({ session, onLogout }) {
         if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
           navigator.serviceWorker.ready.then(async (reg) => {
             reg.showNotification("🔔 Order Notifications Active!", {
-              body: "CodeWithAbby Admin will now alert you instantly whenever a client orders, even in background!",
+              body: "CodeWithAbby Admin will now alert you instantly whenever a client places a new order — even when the app is closed!",
               icon: "/icon-192.png",
               badge: "/icon-192.png"
             });
@@ -536,7 +536,7 @@ export default function AdminDashboard({ session, onLogout }) {
           });
         } else {
           new Notification("🔔 Order Notifications Active!", {
-            body: "CodeWithAbby Admin will now alert you instantly whenever a client orders!",
+            body: "CodeWithAbby Admin will now alert you instantly whenever a client places a new order!",
             icon: "/icon-192.png"
           });
         }
@@ -1542,7 +1542,7 @@ export default function AdminDashboard({ session, onLogout }) {
                     playOrderChime();
                     if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
                       new Notification("🔔 Test Order Alert!", {
-                        body: "Abby, aapka order bell sound aur notification perfectly work kar raha hai!",
+                        body: "Abby, your order bell sound and notifications are working perfectly!",
                         icon: "/icon-192.png"
                       });
                     } else {
@@ -1707,7 +1707,7 @@ export default function AdminDashboard({ session, onLogout }) {
                           {custom.customerPhone && liveUrl && (
                             <a
                               href={`https://wa.me/${custom.customerPhone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
-                                `Hey ${customerName}! 🎉 Aapki personalized website for ${receiverName} is READY! ❤️✨\n\n🔗 Website Link:\n${liveUrl}\n\nCheck it out and let me know how you like it! 🚀`
+                                `Hey ${customerName}! 🎉 Your personalized website for ${receiverName} is READY! ❤️✨\n\n🔗 Click here to open the surprise website:\n${liveUrl}\n\nLet me know how you like it! 🚀`
                               )}`}
                               target="_blank"
                               rel="noreferrer"
@@ -1879,7 +1879,7 @@ export default function AdminDashboard({ session, onLogout }) {
                           {custom.customerPhone && (
                             <a
                               href={`https://wa.me/${custom.customerPhone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
-                                `Hey ${customerName}! I saw your order #${orderId} on CodeWithAbby. Working on your surprise website now! 🚀`
+                                `Hey ${customerName}! 👋 I received your order #${orderId} on CodeWithAbby. I'm now working on your personalized surprise website! 🚀\n\nI'll send you the link once it's ready. Stay tuned! ✨`
                               )}`}
                               target="_blank"
                               rel="noreferrer"
@@ -2692,7 +2692,7 @@ export default function AdminDashboard({ session, onLogout }) {
                     </span>
                   </div>
                   <p className="text-[11px] text-gray-500">
-                    Aap yahan client ke liye custom domain ya link prefix apni marzi se edit kar sakte hain (e.g. <code>https://priya.codewithabby.in</code> ya <code>{window.location.origin}/p/</code>):
+                    You can freely edit the domain or link prefix for each client (e.g. <code>https://priya.codewithabby.in</code> or <code>{window.location.origin}/p/</code>):
                   </p>
                   <div className="flex items-center gap-2">
                     <input
@@ -3184,7 +3184,7 @@ export default function AdminDashboard({ session, onLogout }) {
                   <span>📱</span> Android Phone / Chrome:
                 </p>
                 <p className="text-gray-600">
-                  Chrome browser ke top-right <b>three dots (⋮)</b> menu par tap karein aur <b>"Install App"</b> ya <b>"Add to Home screen"</b> choose karein.
+                  In Chrome, tap the <b>three-dot menu (⋮)</b> at the top-right and select <b>"Install App"</b> or <b>"Add to Home Screen"</b>.
                 </p>
               </div>
 
@@ -3193,7 +3193,7 @@ export default function AdminDashboard({ session, onLogout }) {
                   <span>🍏</span> iPhone / iPad (Safari):
                 </p>
                 <p className="text-gray-600">
-                  Safari mein niche <b>Share icon (📤)</b> par tap karein aur list se <b>"Add to Home Screen" (➕)</b> par click karein.
+                  In Safari, tap the <b>Share icon (📤)</b> at the bottom and choose <b>"Add to Home Screen" (➕)</b> from the list.
                 </p>
               </div>
 
@@ -3202,7 +3202,7 @@ export default function AdminDashboard({ session, onLogout }) {
                   <span>💻</span> Laptop / Desktop (Chrome / Edge):
                 </p>
                 <p className="text-gray-600">
-                  Browser ke address bar ke right side mein <b>Install App (💻 / ⬇️)</b> icon par click karein.
+                  Click the <b>Install App (💻 / ⬇️)</b> icon on the right side of the browser address bar.
                 </p>
               </div>
             </div>
