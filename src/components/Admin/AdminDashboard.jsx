@@ -915,11 +915,11 @@ export default function AdminDashboard({ session, onLogout }) {
 
   const glassCardStyle = darkMode
     ? {
-        backgroundColor: "rgba(159, 18, 57, 0.52)",
-        borderColor: "rgba(255, 220, 230, 0.28)",
-        backdropFilter: "blur(32px) saturate(190%)",
-        WebkitBackdropFilter: "blur(32px) saturate(190%)",
-        boxShadow: "0 12px 40px rgba(136, 19, 55, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.28)",
+        backgroundColor: "rgba(255, 255, 255, 0.55)",
+        borderColor: "rgba(255, 255, 255, 0.85)",
+        backdropFilter: "blur(32px) saturate(180%)",
+        WebkitBackdropFilter: "blur(32px) saturate(180%)",
+        boxShadow: "0 10px 32px rgba(57, 135, 245, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95)",
         borderRadius: "24px"
       }
     : {
@@ -933,8 +933,8 @@ export default function AdminDashboard({ session, onLogout }) {
 
   const subPanelStyle = darkMode
     ? {
-        backgroundColor: "rgba(255, 255, 255, 0.12)",
-        borderColor: "rgba(255, 220, 230, 0.2)",
+        backgroundColor: "rgba(220, 235, 255, 0.45)",
+        borderColor: "rgba(255, 255, 255, 0.85)",
         borderRadius: "16px"
       }
     : {
@@ -943,23 +943,31 @@ export default function AdminDashboard({ session, onLogout }) {
         borderRadius: "16px"
       };
 
-  const orangeGlowBtnStyle = {
-    background: "linear-gradient(135deg, #f97316 0%, #ea580c 100%)",
-    color: "#ffffff",
-    boxShadow: "0 6px 20px -2px rgba(249, 115, 22, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35)"
-  };
+  const primaryGlowBtnStyle = darkMode
+    ? {
+        background: "linear-gradient(135deg, #3987F5 0%, #2563eb 100%)",
+        color: "#ffffff",
+        boxShadow: "0 6px 20px -2px rgba(57, 135, 245, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35)"
+      }
+    : {
+        background: "linear-gradient(135deg, #f97316 0%, #ea580c 100%)",
+        color: "#ffffff",
+        boxShadow: "0 6px 20px -2px rgba(249, 115, 22, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35)"
+      };
+
+  const orangeGlowBtnStyle = primaryGlowBtnStyle;
 
   return (
     <div
       className={`min-h-screen font-sans pb-16 transition-colors duration-300 ${
-        darkMode ? "text-rose-50" : "text-gray-900"
+        darkMode ? "text-[#17243A]" : "text-gray-900"
       }`}
       style={
         darkMode
           ? {
-              backgroundColor: "#7c1328",
+              backgroundColor: "#EAF3FF",
               backgroundImage:
-                "radial-gradient(circle at 12% 0%, rgba(244, 63, 94, 0.65) 0%, transparent 52%), radial-gradient(circle at 88% 12%, rgba(251, 146, 60, 0.45) 0%, transparent 48%), radial-gradient(circle at 50% 100%, rgba(225, 29, 72, 0.5) 0%, transparent 55%)"
+                "radial-gradient(circle at 12% 0%, rgba(57, 135, 245, 0.16) 0%, transparent 48%), radial-gradient(circle at 88% 12%, rgba(120, 184, 255, 0.25) 0%, transparent 45%), radial-gradient(circle at 50% 100%, #DCEBFF 0%, transparent 55%)"
             }
           : {
               backgroundColor: "#f2f2f7",
@@ -974,11 +982,11 @@ export default function AdminDashboard({ session, onLogout }) {
         style={
           darkMode
             ? {
-                backgroundColor: "rgba(136, 19, 55, 0.72)",
-                borderColor: "rgba(255, 220, 230, 0.24)",
-                backdropFilter: "blur(32px) saturate(190%)",
-                WebkitBackdropFilter: "blur(32px) saturate(190%)",
-                boxShadow: "0 4px 24px rgba(110, 15, 45, 0.35)"
+                backgroundColor: "rgba(234, 243, 255, 0.82)",
+                borderColor: "rgba(255, 255, 255, 0.85)",
+                backdropFilter: "blur(32px) saturate(180%)",
+                WebkitBackdropFilter: "blur(32px) saturate(180%)",
+                boxShadow: "0 4px 20px rgba(57, 135, 245, 0.08)"
               }
             : {
                 backgroundColor: "rgba(255, 255, 255, 0.72)",
@@ -996,24 +1004,24 @@ export default function AdminDashboard({ session, onLogout }) {
               alt="CodeWithAbby Logo"
               className="w-10 h-10 rounded-[14px] object-cover shadow-sm"
               style={{
-                border: darkMode ? "1px solid rgba(255,255,255,0.16)" : "1px solid rgba(0,0,0,0.06)"
+                border: darkMode ? "1px solid rgba(255,255,255,0.85)" : "1px solid rgba(0,0,0,0.06)"
               }}
             />
             <span
               className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500"
-              style={{ border: darkMode ? "2px solid #0c0c0f" : "2px solid #ffffff" }}
+              style={{ border: darkMode ? "2px solid #EAF3FF" : "2px solid #ffffff" }}
             />
           </div>
           <div>
             <h1
               className="text-sm sm:text-base font-bold tracking-tight leading-tight"
-              style={{ color: darkMode ? "#ffffff" : "#111827" }}
+              style={{ color: darkMode ? "#17243A" : "#111827" }}
             >
               CodeWithAbby
             </h1>
             <p
-              className="text-[11px] font-medium"
-              style={{ color: darkMode ? "#fb923c" : "#ea580c" }}
+              className="text-[11px] font-semibold"
+              style={{ color: darkMode ? "#3987F5" : "#ea580c" }}
             >
               Admin Studio
             </p>
@@ -1022,19 +1030,19 @@ export default function AdminDashboard({ session, onLogout }) {
 
         {/* User / Theme / PWA / Sound & Notifications */}
         <div className="flex items-center gap-1.5 sm:gap-2.5">
-          {/* Light / Dark Mode Switch */}
+          {/* Theme Switcher: Orange Liquid Glass <-> Ice Blue Liquid Glass */}
           <button
             type="button"
             onClick={toggleDarkMode}
             style={{
-              backgroundColor: darkMode ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.045)",
-              borderColor: darkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.05)",
-              color: darkMode ? "#fbbf24" : "#374151"
+              backgroundColor: darkMode ? "rgba(57, 135, 245, 0.12)" : "rgba(0, 0, 0, 0.045)",
+              borderColor: darkMode ? "rgba(57, 135, 245, 0.25)" : "rgba(0, 0, 0, 0.05)",
+              color: darkMode ? "#3987F5" : "#ea580c"
             }}
-            className="p-2 rounded-full border transition cursor-pointer active:scale-95"
-            title={darkMode ? "Switch to Light Glass Mode" : "Switch to Red Glass Mode"}
+            className="p-2 rounded-full border transition cursor-pointer active:scale-95 flex items-center justify-center"
+            title={darkMode ? "Switch to Orange Liquid Glass" : "Switch to Ice Blue Liquid Glass"}
           >
-            {darkMode ? <Sun className="w-4 h-4" /> : <Heart className="w-4 h-4 text-[#d84b5a]" />}
+            {darkMode ? <Sun className="w-4 h-4 text-[#ea580c]" /> : <Sparkles className="w-4 h-4 text-[#3987F5]" />}
           </button>
 
           {/* Download / Install App Button - Hidden once app is downloaded/installed */}
@@ -1042,7 +1050,7 @@ export default function AdminDashboard({ session, onLogout }) {
             <button
               type="button"
               onClick={handleInstallAppClick}
-              style={orangeGlowBtnStyle}
+              style={primaryGlowBtnStyle}
               className="px-3.5 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer active:scale-95"
               title="Download & Install CodeWithAbby Admin as an App on your Phone or PC"
             >
@@ -1060,12 +1068,12 @@ export default function AdminDashboard({ session, onLogout }) {
                 ? {
                     backgroundColor: darkMode ? "rgba(16, 185, 129, 0.14)" : "rgba(236, 253, 245, 0.9)",
                     borderColor: darkMode ? "rgba(16, 185, 129, 0.28)" : "#a7f3d0",
-                    color: darkMode ? "#34d399" : "#047857"
+                    color: darkMode ? "#059669" : "#047857"
                   }
                 : {
-                    backgroundColor: darkMode ? "rgba(249, 115, 22, 0.16)" : "rgba(255, 247, 237, 0.95)",
-                    borderColor: darkMode ? "rgba(249, 115, 22, 0.35)" : "#fed7aa",
-                    color: darkMode ? "#fb923c" : "#c2410c"
+                    backgroundColor: darkMode ? "rgba(57, 135, 245, 0.12)" : "rgba(255, 247, 237, 0.95)",
+                    borderColor: darkMode ? "rgba(120, 184, 255, 0.4)" : "#fed7aa",
+                    color: darkMode ? "#3987F5" : "#c2410c"
                   }
             }
             className="px-3 py-1.5 rounded-full text-xs font-semibold border transition flex items-center gap-1.5 cursor-pointer active:scale-95"
@@ -1095,13 +1103,13 @@ export default function AdminDashboard({ session, onLogout }) {
             style={
               soundEnabled
                 ? {
-                    backgroundColor: darkMode ? "rgba(249, 115, 22, 0.16)" : "rgba(255, 247, 237, 0.95)",
-                    borderColor: darkMode ? "rgba(249, 115, 22, 0.35)" : "#fed7aa",
-                    color: darkMode ? "#fb923c" : "#ea580c"
+                    backgroundColor: darkMode ? "rgba(57, 135, 245, 0.12)" : "rgba(255, 247, 237, 0.95)",
+                    borderColor: darkMode ? "rgba(120, 184, 255, 0.4)" : "#fed7aa",
+                    color: darkMode ? "#3987F5" : "#ea580c"
                   }
                 : {
-                    backgroundColor: darkMode ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
-                    borderColor: darkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.06)",
+                    backgroundColor: darkMode ? "rgba(255, 255, 255, 0.6)" : "rgba(0, 0, 0, 0.04)",
+                    borderColor: darkMode ? "rgba(255, 255, 255, 0.85)" : "rgba(0, 0, 0, 0.06)",
                     color: "#9ca3af"
                   }
             }
@@ -1115,8 +1123,8 @@ export default function AdminDashboard({ session, onLogout }) {
             <button
               onClick={onLogout}
               style={{
-                backgroundColor: darkMode ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
-                color: darkMode ? "#d4d4d8" : "#4b5563"
+                backgroundColor: darkMode ? "rgba(255, 255, 255, 0.6)" : "rgba(0, 0, 0, 0.04)",
+                color: darkMode ? "#64748B" : "#4b5563"
               }}
               className="p-2 rounded-full transition cursor-pointer active:scale-95"
               title="Sign Out"
@@ -1222,7 +1230,7 @@ export default function AdminDashboard({ session, onLogout }) {
           >
             <div className="flex items-center justify-between mb-2">
               <span
-                style={{ color: darkMode ? "#a1a1aa" : "#6b7280" }}
+                style={{ color: darkMode ? "#64748B" : "#6b7280" }}
                 className="text-[11px] font-semibold uppercase tracking-wider"
               >
                 Client Orders
@@ -1230,8 +1238,8 @@ export default function AdminDashboard({ session, onLogout }) {
               <span
                 className="w-7 h-7 rounded-full flex items-center justify-center"
                 style={{
-                  backgroundColor: darkMode ? "rgba(249, 115, 22, 0.16)" : "#fff7ed",
-                  color: darkMode ? "#fb923c" : "#ea580c"
+                  backgroundColor: darkMode ? "rgba(57, 135, 245, 0.14)" : "#fff7ed",
+                  color: darkMode ? "#3987F5" : "#ea580c"
                 }}
               >
                 <Inbox className="w-3.5 h-3.5" />
@@ -1239,7 +1247,7 @@ export default function AdminDashboard({ session, onLogout }) {
             </div>
             <div className="flex items-baseline justify-between gap-2">
               <div
-                style={{ color: darkMode ? "#ffffff" : "#111827" }}
+                style={{ color: darkMode ? "#17243A" : "#111827" }}
                 className="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums"
               >
                 {metrics.totalOrders}
@@ -1254,7 +1262,7 @@ export default function AdminDashboard({ session, onLogout }) {
               )}
             </div>
             <span
-              style={{ color: darkMode ? "#a1a1aa" : "#6b7280" }}
+              style={{ color: darkMode ? "#64748B" : "#6b7280" }}
               className="text-[11px] mt-1 block font-medium"
             >
               {metrics.pendingOrders > 0 ? `${metrics.pendingOrders} pending requests` : "All fulfilled"}
@@ -1267,7 +1275,7 @@ export default function AdminDashboard({ session, onLogout }) {
           >
             <div className="flex items-center justify-between mb-2">
               <span
-                style={{ color: darkMode ? "#a1a1aa" : "#6b7280" }}
+                style={{ color: darkMode ? "#64748B" : "#6b7280" }}
                 className="text-[11px] font-semibold uppercase tracking-wider"
               >
                 Total Links
@@ -1275,21 +1283,21 @@ export default function AdminDashboard({ session, onLogout }) {
               <span
                 className="w-7 h-7 rounded-full flex items-center justify-center"
                 style={{
-                  backgroundColor: darkMode ? "rgba(99, 102, 241, 0.16)" : "#eef2ff",
-                  color: darkMode ? "#818cf8" : "#4f46e5"
+                  backgroundColor: darkMode ? "rgba(120, 184, 255, 0.2)" : "#eef2ff",
+                  color: darkMode ? "#3987F5" : "#4f46e5"
                 }}
               >
                 <LinkIcon className="w-3.5 h-3.5" />
               </span>
             </div>
             <div
-              style={{ color: darkMode ? "#ffffff" : "#111827" }}
+              style={{ color: darkMode ? "#17243A" : "#111827" }}
               className="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums"
             >
               {metrics.totalLinks}
             </div>
             <span
-              style={{ color: darkMode ? "#a1a1aa" : "#6b7280" }}
+              style={{ color: darkMode ? "#64748B" : "#6b7280" }}
               className="text-[11px] mt-1 block font-medium"
             >
               Generated
@@ -1302,7 +1310,7 @@ export default function AdminDashboard({ session, onLogout }) {
           >
             <div className="flex items-center justify-between mb-2">
               <span
-                style={{ color: darkMode ? "#a1a1aa" : "#6b7280" }}
+                style={{ color: darkMode ? "#64748B" : "#6b7280" }}
                 className="text-[11px] font-semibold uppercase tracking-wider"
               >
                 Active Links
@@ -1311,20 +1319,20 @@ export default function AdminDashboard({ session, onLogout }) {
                 className="w-7 h-7 rounded-full flex items-center justify-center"
                 style={{
                   backgroundColor: darkMode ? "rgba(16, 185, 129, 0.16)" : "#ecfdf5",
-                  color: darkMode ? "#34d399" : "#059669"
+                  color: darkMode ? "#059669" : "#059669"
                 }}
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
               </span>
             </div>
             <div
-              style={{ color: darkMode ? "#34d399" : "#059669" }}
+              style={{ color: darkMode ? "#059669" : "#059669" }}
               className="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums"
             >
               {metrics.activeLinks}
             </div>
             <span
-              style={{ color: darkMode ? "#34d399" : "#047857" }}
+              style={{ color: darkMode ? "#059669" : "#047857" }}
               className="text-[11px] mt-1 block font-medium"
             >
               Live & Accessible
@@ -1337,7 +1345,7 @@ export default function AdminDashboard({ session, onLogout }) {
           >
             <div className="flex items-center justify-between mb-2">
               <span
-                style={{ color: darkMode ? "#a1a1aa" : "#6b7280" }}
+                style={{ color: darkMode ? "#64748B" : "#6b7280" }}
                 className="text-[11px] font-semibold uppercase tracking-wider"
               >
                 Total Views
@@ -1345,21 +1353,21 @@ export default function AdminDashboard({ session, onLogout }) {
               <span
                 className="w-7 h-7 rounded-full flex items-center justify-center"
                 style={{
-                  backgroundColor: darkMode ? "rgba(249, 115, 22, 0.16)" : "#fff7ed",
-                  color: darkMode ? "#fb923c" : "#ea580c"
+                  backgroundColor: darkMode ? "rgba(57, 135, 245, 0.14)" : "#fff7ed",
+                  color: darkMode ? "#3987F5" : "#ea580c"
                 }}
               >
                 <Eye className="w-3.5 h-3.5" />
               </span>
             </div>
             <div
-              style={{ color: darkMode ? "#fb923c" : "#ea580c" }}
+              style={{ color: darkMode ? "#3987F5" : "#ea580c" }}
               className="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums"
             >
               {metrics.totalViews}
             </div>
             <span
-              style={{ color: darkMode ? "#a1a1aa" : "#6b7280" }}
+              style={{ color: darkMode ? "#64748B" : "#6b7280" }}
               className="text-[11px] mt-1 block font-medium"
             >
               Client Visits
@@ -1371,12 +1379,12 @@ export default function AdminDashboard({ session, onLogout }) {
         <div
           className="p-1.5 flex items-center gap-1 overflow-x-auto border"
           style={{
-            backgroundColor: darkMode ? "rgba(136, 19, 55, 0.70)" : "rgba(255, 255, 255, 0.55)",
-            borderColor: darkMode ? "rgba(255, 220, 230, 0.25)" : "rgba(255, 255, 255, 0.75)",
+            backgroundColor: darkMode ? "rgba(220, 235, 255, 0.65)" : "rgba(255, 255, 255, 0.55)",
+            borderColor: darkMode ? "rgba(255, 255, 255, 0.85)" : "rgba(255, 255, 255, 0.75)",
             borderRadius: "20px",
             backdropFilter: "blur(28px) saturate(180%)",
             WebkitBackdropFilter: "blur(28px) saturate(180%)",
-            boxShadow: darkMode ? "0 4px 20px rgba(110, 15, 45, 0.3)" : "0 4px 16px rgba(0,0,0,0.04)"
+            boxShadow: darkMode ? "0 4px 16px rgba(57, 135, 245, 0.08)" : "0 4px 16px rgba(0,0,0,0.04)"
           }}
         >
           {[
@@ -1393,15 +1401,15 @@ export default function AdminDashboard({ session, onLogout }) {
                 onClick={() => setActiveTab(tab.id)}
                 style={{
                   borderRadius: "14px",
-                  backgroundColor: isActive ? (darkMode ? "rgba(225, 29, 72, 0.9)" : "#ffffff") : "transparent",
-                  color: isActive ? (darkMode ? "#ffffff" : "#111827") : darkMode ? "#fecdd3" : "#4b5563",
-                  boxShadow: isActive ? (darkMode ? "0 2px 14px rgba(225,29,72,0.45), inset 0 1px 0 rgba(255,255,255,0.3)" : "0 2px 8px rgba(0,0,0,0.06)") : "none"
+                  backgroundColor: isActive ? "#ffffff" : "transparent",
+                  color: isActive ? "#17243A" : darkMode ? "#64748B" : "#4b5563",
+                  boxShadow: isActive ? (darkMode ? "0 2px 10px rgba(57, 135, 245, 0.15), inset 0 1px 0 rgba(255,255,255,0.95)" : "0 2px 8px rgba(0,0,0,0.06)") : "none"
                 }}
                 className="px-4 py-2 text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-2 whitespace-nowrap cursor-pointer active:scale-[0.98]"
               >
                 <IconComp
                   className="w-4 h-4"
-                  style={{ color: isActive ? "#f97316" : "currentColor" }}
+                  style={{ color: isActive ? (darkMode ? "#3987F5" : "#f97316") : "currentColor" }}
                 />
                 <span>{tab.label}</span>
                 {tab.badge > 0 && (
@@ -1429,13 +1437,13 @@ export default function AdminDashboard({ session, onLogout }) {
             >
               <div>
                 <h2
-                  style={{ color: darkMode ? "#ffffff" : "#111827" }}
+                  style={{ color: darkMode ? "#17243A" : "#111827" }}
                   className="text-base font-bold tracking-tight flex items-center gap-2"
                 >
-                  <Inbox className="w-5 h-5" style={{ color: "#f97316" }} /> Client Orders & Customization Requests
+                  <Inbox className="w-5 h-5" style={{ color: darkMode ? "#3987F5" : "#f97316" }} /> Client Orders & Customization Requests
                 </h2>
                 <p
-                  style={{ color: darkMode ? "#a1a1aa" : "#6b7280" }}
+                  style={{ color: darkMode ? "#64748B" : "#6b7280" }}
                   className="text-xs mt-0.5"
                 >
                   Orders submitted on CodeWithAbby with customer messages, custom notes & uploaded photos.
@@ -1452,9 +1460,9 @@ export default function AdminDashboard({ session, onLogout }) {
                     onChange={(e) => setOrderSearchQuery(e.target.value)}
                     placeholder="Search Order ID or name..."
                     style={{
-                      backgroundColor: darkMode ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.035)",
-                      borderColor: darkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.06)",
-                      color: darkMode ? "#ffffff" : "#111827"
+                      backgroundColor: darkMode ? "rgba(255, 255, 255, 0.75)" : "rgba(0,0,0,0.035)",
+                      borderColor: darkMode ? "rgba(255, 255, 255, 0.9)" : "rgba(0,0,0,0.06)",
+                      color: darkMode ? "#17243A" : "#111827"
                     }}
                     className="w-full pl-9 pr-3 py-1.5 text-xs rounded-full border focus:outline-none transition"
                   />
@@ -1465,9 +1473,9 @@ export default function AdminDashboard({ session, onLogout }) {
                   value={orderStatusFilter}
                   onChange={(e) => setOrderStatusFilter(e.target.value)}
                   style={{
-                    backgroundColor: darkMode ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.035)",
-                    borderColor: darkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.06)",
-                    color: darkMode ? "#e4e4e7" : "#374151"
+                    backgroundColor: darkMode ? "rgba(255, 255, 255, 0.75)" : "rgba(0,0,0,0.035)",
+                    borderColor: darkMode ? "rgba(255, 255, 255, 0.9)" : "rgba(0,0,0,0.06)",
+                    color: darkMode ? "#17243A" : "#374151"
                   }}
                   className="px-3 py-1.5 text-xs rounded-full border focus:outline-none cursor-pointer transition"
                 >
@@ -1511,10 +1519,11 @@ export default function AdminDashboard({ session, onLogout }) {
                   type="button"
                   onClick={refreshOrders}
                   style={{
-                    backgroundColor: darkMode ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.05)",
-                    color: darkMode ? "#e4e4e7" : "#374151"
+                    backgroundColor: darkMode ? "rgba(220, 235, 255, 0.65)" : "rgba(0,0,0,0.05)",
+                    borderColor: darkMode ? "rgba(255, 255, 255, 0.85)" : "transparent",
+                    color: darkMode ? "#17243A" : "#374151"
                   }}
-                  className="px-3.5 py-1.5 text-xs font-semibold rounded-full transition cursor-pointer active:scale-95"
+                  className="px-3.5 py-1.5 text-xs font-semibold rounded-full border transition cursor-pointer active:scale-95"
                   title="Refresh Orders"
                 >
                   Refresh
@@ -1534,22 +1543,22 @@ export default function AdminDashboard({ session, onLogout }) {
                     <div className="flex items-center gap-3 flex-1">
                       <div
                         className="h-6 w-24 rounded-full"
-                        style={{ backgroundColor: darkMode ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)" }}
+                        style={{ backgroundColor: darkMode ? "rgba(57, 135, 245, 0.08)" : "rgba(0,0,0,0.06)" }}
                       />
                       <div className="space-y-2 flex-1 max-w-xs">
                         <div
                           className="h-3.5 rounded-full w-3/4"
-                          style={{ backgroundColor: darkMode ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)" }}
+                          style={{ backgroundColor: darkMode ? "rgba(57, 135, 245, 0.08)" : "rgba(0,0,0,0.06)" }}
                         />
                         <div
                           className="h-2.5 rounded-full w-1/2"
-                          style={{ backgroundColor: darkMode ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)" }}
+                          style={{ backgroundColor: darkMode ? "rgba(57, 135, 245, 0.05)" : "rgba(0,0,0,0.04)" }}
                         />
                       </div>
                     </div>
                     <div
                       className="h-7 w-24 rounded-full"
-                      style={{ backgroundColor: darkMode ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)" }}
+                      style={{ backgroundColor: darkMode ? "rgba(57, 135, 245, 0.08)" : "rgba(0,0,0,0.06)" }}
                     />
                   </div>
                 ))}
@@ -1559,20 +1568,20 @@ export default function AdminDashboard({ session, onLogout }) {
                 <div
                   className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-3"
                   style={{
-                    backgroundColor: darkMode ? "rgba(249, 115, 22, 0.16)" : "#fff7ed",
-                    color: "#f97316"
+                    backgroundColor: darkMode ? "rgba(57, 135, 245, 0.12)" : "#fff7ed",
+                    color: darkMode ? "#3987F5" : "#f97316"
                   }}
                 >
                   <Inbox className="w-7 h-7" />
                 </div>
                 <h3
-                  style={{ color: darkMode ? "#ffffff" : "#111827" }}
+                  style={{ color: darkMode ? "#17243A" : "#111827" }}
                   className="text-base font-bold mb-1"
                 >
                   No Orders Found
                 </h3>
                 <p
-                  style={{ color: darkMode ? "#a1a1aa" : "#6b7280" }}
+                  style={{ color: darkMode ? "#64748B" : "#6b7280" }}
                   className="text-xs max-w-sm mx-auto mb-4"
                 >
                   {orderSearchQuery || orderStatusFilter !== "all"
@@ -1605,26 +1614,26 @@ export default function AdminDashboard({ session, onLogout }) {
                         key={ord.id}
                         style={{ ...glassCardStyle, borderRadius: "20px" }}
                         className={`p-3.5 sm:p-4 border transition-all duration-200 flex flex-wrap items-center justify-between gap-3 text-xs ${
-                          darkMode ? "text-gray-200" : "text-gray-800 shadow-2xs"
+                          darkMode ? "text-[#17243A]" : "text-gray-800 shadow-2xs"
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <span
                             className={`font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${
                               darkMode
-                                ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/25"
+                                ? "bg-emerald-500/15 text-emerald-700 border-emerald-500/25"
                                 : "bg-emerald-50 text-emerald-700 border-emerald-200"
                             }`}
                           >
                             #{orderId}
                           </span>
                           <div className="min-w-0">
-                            <p className={`font-bold truncate ${darkMode ? "text-white" : "text-gray-900"}`}>
+                            <p className={`font-bold truncate ${darkMode ? "text-[#17243A]" : "text-gray-900"}`}>
                               {customerName} <span className="text-gray-400 font-normal">➔</span> {receiverName}
                             </p>
-                            <p className={`text-[11px] truncate ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
+                            <p className={`text-[11px] truncate ${darkMode ? "text-[#64748B]" : "text-gray-500"}`}>
                               {custom.templateName || tpl.name} •{" "}
-                              <span className={darkMode ? "text-emerald-400 font-medium" : "text-emerald-600 font-medium"}>
+                              <span className={darkMode ? "text-emerald-600 font-medium" : "text-emerald-600 font-medium"}>
                                 {custom.price || "₹99"}
                               </span>
                             </p>
@@ -1639,7 +1648,7 @@ export default function AdminDashboard({ session, onLogout }) {
                               rel="noreferrer"
                               className={`px-3 py-1 rounded-full font-semibold flex items-center gap-1 transition text-[11px] active:scale-95 ${
                                 darkMode
-                                  ? "bg-pink-500/15 text-pink-300 hover:bg-pink-500/25"
+                                  ? "bg-[#78B8FF]/20 text-[#3987F5] hover:bg-[#78B8FF]/30 border border-[#78B8FF]/35"
                                   : "bg-pink-50 text-[#d84b5a] hover:bg-pink-100"
                               }`}
                             >
@@ -1666,7 +1675,7 @@ export default function AdminDashboard({ session, onLogout }) {
                             onClick={() => handleToggleOrderStatus(ord, "pending")}
                             className={`px-3 py-1 rounded-full border text-[11px] transition cursor-pointer active:scale-95 ${
                               darkMode
-                                ? "border-white/10 text-gray-300 hover:bg-white/10"
+                                ? "border-white/80 bg-white/40 text-[#64748B] hover:text-[#17243A] hover:bg-white/70"
                                 : "border-black/[0.08] text-gray-600 hover:text-gray-900 hover:bg-black/[0.04]"
                             }`}
                             title="Move back to Pending"
@@ -1679,7 +1688,7 @@ export default function AdminDashboard({ session, onLogout }) {
                             onClick={() => toggleOrderExpand(ord.id)}
                             className={`px-3 py-1 rounded-full font-semibold flex items-center gap-1 transition cursor-pointer text-[11px] active:scale-95 ${
                               darkMode
-                                ? "bg-white/10 hover:bg-white/15 text-gray-200"
+                                ? "bg-white/60 hover:bg-white/80 text-[#17243A] border border-white/80"
                                 : "bg-black/[0.05] hover:bg-black/[0.09] text-gray-700"
                             }`}
                           >
@@ -1711,30 +1720,30 @@ export default function AdminDashboard({ session, onLogout }) {
                       {/* Top Bar: Order ID, Status, Timestamp */}
                       <div
                         className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b"
-                        style={{ borderColor: darkMode ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)" }}
+                        style={{ borderColor: darkMode ? "rgba(255,255,255,0.85)" : "rgba(0,0,0,0.06)" }}
                       >
                         <div className="flex items-center gap-2.5 flex-wrap">
                           <span
                             className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg border"
                             style={{
-                              backgroundColor: darkMode ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.04)",
-                              borderColor: darkMode ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
-                              color: darkMode ? "#ffffff" : "#1f2937"
+                              backgroundColor: darkMode ? "rgba(57, 135, 245, 0.1)" : "rgba(0,0,0,0.04)",
+                              borderColor: darkMode ? "rgba(120, 184, 255, 0.35)" : "rgba(0,0,0,0.08)",
+                              color: darkMode ? "#17243A" : "#1f2937"
                             }}
                           >
                             #{orderId}
                           </span>
                           <span
                             className="text-xs font-bold"
-                            style={{ color: darkMode ? "#ffffff" : "#111827" }}
+                            style={{ color: darkMode ? "#17243A" : "#111827" }}
                           >
                             {custom.templateName || tpl.name}
                           </span>
                           <span
                             className="text-[10px] px-2.5 py-0.5 rounded-full font-semibold"
                             style={{
-                              backgroundColor: darkMode ? "rgba(249, 115, 22, 0.16)" : "#fff7ed",
-                              color: darkMode ? "#fb923c" : "#ea580c"
+                              backgroundColor: darkMode ? "rgba(57, 135, 245, 0.12)" : "#fff7ed",
+                              color: darkMode ? "#3987F5" : "#ea580c"
                             }}
                           >
                             {tpl.category}
@@ -1748,13 +1757,13 @@ export default function AdminDashboard({ session, onLogout }) {
                               isCompleted
                                 ? {
                                     backgroundColor: darkMode ? "rgba(16,185,129,0.15)" : "#ecfdf5",
-                                    color: darkMode ? "#34d399" : "#047857",
+                                    color: darkMode ? "#059669" : "#047857",
                                     borderColor: darkMode ? "rgba(16,185,129,0.28)" : "#a7f3d0"
                                   }
                                 : {
-                                    backgroundColor: darkMode ? "rgba(249,115,22,0.15)" : "#fff7ed",
-                                    color: darkMode ? "#fb923c" : "#c2410c",
-                                    borderColor: darkMode ? "rgba(249,115,22,0.28)" : "#fed7aa"
+                                    backgroundColor: darkMode ? "rgba(57, 135, 245, 0.12)" : "#fff7ed",
+                                    color: darkMode ? "#3987F5" : "#c2410c",
+                                    borderColor: darkMode ? "rgba(120, 184, 255, 0.35)" : "#fed7aa"
                                   }
                             }
                           >
@@ -1764,7 +1773,7 @@ export default function AdminDashboard({ session, onLogout }) {
 
                           <span
                             className="text-[11px]"
-                            style={{ color: darkMode ? "#a1a1aa" : "#9ca3af" }}
+                            style={{ color: darkMode ? "#64748B" : "#9ca3af" }}
                           >
                             {ord.created_at ? new Date(ord.created_at).toLocaleString() : "Just now"}
                           </span>
@@ -1778,13 +1787,13 @@ export default function AdminDashboard({ session, onLogout }) {
                       >
                         <div>
                           <span
-                            style={{ color: darkMode ? "#a1a1aa" : "#9ca3af" }}
+                            style={{ color: darkMode ? "#64748B" : "#9ca3af" }}
                             className="block text-[10px] uppercase font-semibold"
                           >
                             Customer (From)
                           </span>
                           <span
-                            style={{ color: darkMode ? "#ffffff" : "#1f2937" }}
+                            style={{ color: darkMode ? "#17243A" : "#1f2937" }}
                             className="font-bold"
                           >
                             {customerName}
@@ -1792,13 +1801,13 @@ export default function AdminDashboard({ session, onLogout }) {
                         </div>
                         <div>
                           <span
-                            style={{ color: darkMode ? "#a1a1aa" : "#9ca3af" }}
+                            style={{ color: darkMode ? "#64748B" : "#9ca3af" }}
                             className="block text-[10px] uppercase font-semibold"
                           >
                             Recipient (For)
                           </span>
                           <span
-                            style={{ color: darkMode ? "#ffffff" : "#1f2937" }}
+                            style={{ color: darkMode ? "#17243A" : "#1f2937" }}
                             className="font-bold"
                           >
                             {receiverName}
@@ -1807,13 +1816,13 @@ export default function AdminDashboard({ session, onLogout }) {
                         <div className="flex items-center justify-between">
                           <div>
                             <span
-                              style={{ color: darkMode ? "#a1a1aa" : "#9ca3af" }}
+                              style={{ color: darkMode ? "#64748B" : "#9ca3af" }}
                               className="block text-[10px] uppercase font-semibold"
                             >
                               Order Price
                             </span>
                             <span
-                              style={{ color: darkMode ? "#34d399" : "#059669" }}
+                              style={{ color: darkMode ? "#059669" : "#059669" }}
                               className="font-bold"
                             >
                               {custom.price || "₹99"}
@@ -1839,13 +1848,13 @@ export default function AdminDashboard({ session, onLogout }) {
                         <div
                           className="p-3.5 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs"
                           style={{
-                            backgroundColor: darkMode ? "rgba(16, 185, 129, 0.1)" : "rgba(236, 253, 245, 0.85)",
-                            borderColor: darkMode ? "rgba(16, 185, 129, 0.25)" : "#a7f3d0"
+                            backgroundColor: darkMode ? "rgba(220, 235, 255, 0.65)" : "rgba(236, 253, 245, 0.85)",
+                            borderColor: darkMode ? "rgba(255, 255, 255, 0.85)" : "#a7f3d0"
                           }}
                         >
                           <div className="min-w-0">
                             <span
-                              style={{ color: darkMode ? "#34d399" : "#065f46" }}
+                              style={{ color: darkMode ? "#3987F5" : "#065f46" }}
                               className="text-[10px] font-bold uppercase tracking-wider block"
                             >
                               ✨ Live Website Ready to Share:
@@ -1854,7 +1863,7 @@ export default function AdminDashboard({ session, onLogout }) {
                               href={liveUrl}
                               target="_blank"
                               rel="noreferrer"
-                              style={{ color: darkMode ? "#6ee7b7" : "#064e3b" }}
+                              style={{ color: darkMode ? "#17243A" : "#064e3b" }}
                               className="font-mono font-semibold hover:underline truncate block max-w-sm sm:max-w-md"
                             >
                               {liveUrl}
@@ -1881,9 +1890,9 @@ export default function AdminDashboard({ session, onLogout }) {
                               target="_blank"
                               rel="noreferrer"
                               style={{
-                                backgroundColor: darkMode ? "rgba(255,255,255,0.1)" : "#ffffff",
-                                borderColor: darkMode ? "rgba(255,255,255,0.15)" : "#a7f3d0",
-                                color: darkMode ? "#ffffff" : "#065f46"
+                                backgroundColor: darkMode ? "#ffffff" : "#ffffff",
+                                borderColor: darkMode ? "rgba(255,255,255,0.85)" : "#a7f3d0",
+                                color: darkMode ? "#17243A" : "#065f46"
                               }}
                               className="px-3 py-1.5 rounded-full border font-semibold flex items-center gap-1 transition text-xs active:scale-95"
                             >
@@ -1897,9 +1906,9 @@ export default function AdminDashboard({ session, onLogout }) {
                                 alert("Live website link copied to clipboard! 📋");
                               }}
                               style={{
-                                backgroundColor: darkMode ? "rgba(255,255,255,0.1)" : "#ffffff",
-                                borderColor: darkMode ? "rgba(255,255,255,0.15)" : "#e5e7eb",
-                                color: darkMode ? "#ffffff" : "#374151"
+                                backgroundColor: darkMode ? "#ffffff" : "#ffffff",
+                                borderColor: darkMode ? "rgba(255,255,255,0.85)" : "#e5e7eb",
+                                color: darkMode ? "#17243A" : "#374151"
                               }}
                               className="px-3 py-1.5 rounded-full border font-semibold flex items-center gap-1 transition text-xs cursor-pointer active:scale-95"
                             >
@@ -1914,26 +1923,26 @@ export default function AdminDashboard({ session, onLogout }) {
                         <div
                           className="p-3 rounded-2xl border flex items-center justify-between gap-3 text-xs"
                           style={{
-                            backgroundColor: darkMode ? "rgba(249, 115, 22, 0.1)" : "rgba(255, 247, 237, 0.85)",
-                            borderColor: darkMode ? "rgba(249, 115, 22, 0.25)" : "#fed7aa"
+                            backgroundColor: darkMode ? "rgba(220, 235, 255, 0.6)" : "rgba(255, 247, 237, 0.85)",
+                            borderColor: darkMode ? "rgba(255, 255, 255, 0.85)" : "#fed7aa"
                           }}
                         >
                           <div className="flex items-center gap-2">
                             <div
-                              style={orangeGlowBtnStyle}
-                              className="w-8 h-8 rounded-xl flex items-center justify-center"
+                              style={primaryGlowBtnStyle}
+                              className="w-8 h-8 rounded-xl flex items-center justify-center text-white"
                             >
                               <Mic className="w-4 h-4" />
                             </div>
                             <div>
                               <p
-                                style={{ color: darkMode ? "#ffffff" : "#111827" }}
+                                style={{ color: darkMode ? "#17243A" : "#111827" }}
                                 className="font-bold"
                               >
                                 Customer Attached Voice Note / Song
                               </p>
                               <p
-                                style={{ color: darkMode ? "#a1a1aa" : "#6b7280" }}
+                                style={{ color: darkMode ? "#64748B" : "#6b7280" }}
                                 className="text-[11px]"
                               >
                                 Plays when recipient opens letter
@@ -1947,7 +1956,7 @@ export default function AdminDashboard({ session, onLogout }) {
                       {/* Customization Details: What to change */}
                       <div className="space-y-2">
                         <span
-                          style={{ color: darkMode ? "#fb923c" : "#ea580c" }}
+                          style={{ color: darkMode ? "#3987F5" : "#ea580c" }}
                           className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5"
                         >
                           <FileText className="w-3.5 h-3.5" /> Customization Notes & Messages
@@ -1966,14 +1975,14 @@ export default function AdminDashboard({ session, onLogout }) {
                                   key={k}
                                   className="sm:col-span-2 p-3 border space-y-1.5"
                                   style={{
-                                    backgroundColor: darkMode ? "rgba(249, 115, 22, 0.08)" : "rgba(255, 247, 237, 0.7)",
-                                    borderColor: darkMode ? "rgba(249, 115, 22, 0.22)" : "#fed7aa",
+                                    backgroundColor: darkMode ? "rgba(220, 235, 255, 0.5)" : "rgba(255, 247, 237, 0.7)",
+                                    borderColor: darkMode ? "rgba(120, 184, 255, 0.4)" : "#fed7aa",
                                     borderRadius: "16px"
                                   }}
                                 >
                                   <div className="flex items-center justify-between">
                                     <span
-                                      style={{ color: darkMode ? "#fb923c" : "#ea580c" }}
+                                      style={{ color: darkMode ? "#3987F5" : "#ea580c" }}
                                       className="text-[10px] font-bold uppercase"
                                     >
                                       {k.replace(/([A-Z])/g, " $1")}
@@ -1981,7 +1990,7 @@ export default function AdminDashboard({ session, onLogout }) {
                                     <button
                                       type="button"
                                       onClick={() => toggleLetterExpand(`${ord.id}-${k}`)}
-                                      style={{ color: darkMode ? "#fb923c" : "#ea580c" }}
+                                      style={{ color: darkMode ? "#3987F5" : "#ea580c" }}
                                       className="text-[11px] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
                                     >
                                       {isLetterExpanded ? (
@@ -1992,7 +2001,7 @@ export default function AdminDashboard({ session, onLogout }) {
                                     </button>
                                   </div>
                                   <p
-                                    style={{ color: darkMode ? "#e4e4e7" : "#1f2937" }}
+                                    style={{ color: darkMode ? "#17243A" : "#1f2937" }}
                                     className="whitespace-pre-wrap font-medium leading-relaxed"
                                   >
                                     {isLetterExpanded ? textVal : `${textVal.slice(0, 110)}...`}
@@ -2008,13 +2017,13 @@ export default function AdminDashboard({ session, onLogout }) {
                                 className="p-2.5 border"
                               >
                                 <span
-                                  style={{ color: darkMode ? "#a1a1aa" : "#9ca3af" }}
+                                  style={{ color: darkMode ? "#64748B" : "#9ca3af" }}
                                   className="text-[10px] font-semibold uppercase block mb-0.5"
                                 >
                                   {k.replace(/([A-Z])/g, " $1")}
                                 </span>
                                 <p
-                                  style={{ color: darkMode ? "#ffffff" : "#1f2937" }}
+                                  style={{ color: darkMode ? "#17243A" : "#1f2937" }}
                                   className="font-medium truncate"
                                 >
                                   {textVal}
@@ -2030,14 +2039,14 @@ export default function AdminDashboard({ session, onLogout }) {
                         <div className="space-y-2">
                           <div className="flex items-center justify-between">
                             <span
-                              style={{ color: darkMode ? "#e4e4e7" : "#374151" }}
+                              style={{ color: darkMode ? "#17243A" : "#374151" }}
                               className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5"
                             >
-                              <ImageIcon className="w-3.5 h-3.5" style={{ color: "#f97316" }} />
+                              <ImageIcon className="w-3.5 h-3.5" style={{ color: darkMode ? "#3987F5" : "#f97316" }} />
                               Customer Attached Photos ({photos.length})
                             </span>
                             <span
-                              style={{ color: darkMode ? "#34d399" : "#059669" }}
+                              style={{ color: darkMode ? "#059669" : "#059669" }}
                               className="text-[11px] font-medium"
                             >
                               ✓ {photos.length} photos delivered
@@ -2068,7 +2077,7 @@ export default function AdminDashboard({ session, onLogout }) {
                                   <a
                                     href={p.dataUrl}
                                     download={p.name || `order-${orderId}-photo-${pIdx + 1}.jpg`}
-                                    className="p-1 rounded-md bg-[#d84b5a] text-white text-[10px] cursor-pointer"
+                                    className="p-1 rounded-md bg-[#3987F5] text-white text-[10px] cursor-pointer"
                                     title="Download"
                                   >
                                     <Download className="w-3 h-3" />
@@ -2083,14 +2092,14 @@ export default function AdminDashboard({ session, onLogout }) {
                       {/* Order Action Buttons */}
                       <div
                         className="pt-3 border-t flex flex-wrap items-center justify-between gap-2.5"
-                        style={{ borderColor: darkMode ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)" }}
+                        style={{ borderColor: darkMode ? "rgba(255,255,255,0.85)" : "rgba(0,0,0,0.06)" }}
                       >
                         <div className="flex items-center gap-2 flex-wrap">
                           <button
                             type="button"
                             onClick={() => handleGenerateFromOrder(ord)}
-                            style={orangeGlowBtnStyle}
-                            className="px-4 py-2 rounded-full text-xs font-semibold tracking-wide flex items-center gap-1.5 transition cursor-pointer active:scale-95"
+                            style={primaryGlowBtnStyle}
+                            className="px-4 py-2 rounded-full text-xs font-semibold tracking-wide flex items-center gap-1.5 transition cursor-pointer active:scale-95 text-white"
                           >
                             <Sparkles className="w-3.5 h-3.5" /> ⚡ 1-Click Generate / Edit Link
                           </button>
@@ -2101,14 +2110,14 @@ export default function AdminDashboard({ session, onLogout }) {
                             style={
                               isCompleted
                                 ? {
-                                    backgroundColor: darkMode ? "rgba(255,255,255,0.06)" : "transparent",
-                                    borderColor: darkMode ? "rgba(255,255,255,0.12)" : "#e5e7eb",
-                                    color: darkMode ? "#d4d4d8" : "#4b5563"
+                                    backgroundColor: darkMode ? "rgba(220, 235, 255, 0.65)" : "transparent",
+                                    borderColor: darkMode ? "rgba(255, 255, 255, 0.85)" : "#e5e7eb",
+                                    color: darkMode ? "#17243A" : "#4b5563"
                                   }
                                 : {
                                     backgroundColor: darkMode ? "rgba(16,185,129,0.15)" : "#ecfdf5",
                                     borderColor: darkMode ? "rgba(16,185,129,0.28)" : "#a7f3d0",
-                                    color: darkMode ? "#34d399" : "#047857"
+                                    color: darkMode ? "#059669" : "#047857"
                                   }
                             }
                             className="px-3.5 py-2 rounded-full text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 active:scale-95"
@@ -2122,10 +2131,11 @@ export default function AdminDashboard({ session, onLogout }) {
                               type="button"
                               onClick={() => toggleOrderExpand(ord.id)}
                               style={{
-                                backgroundColor: darkMode ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.05)",
-                                color: darkMode ? "#e4e4e7" : "#374151"
+                                backgroundColor: darkMode ? "rgba(220, 235, 255, 0.65)" : "rgba(0,0,0,0.05)",
+                                borderColor: darkMode ? "rgba(255, 255, 255, 0.85)" : "transparent",
+                                color: darkMode ? "#17243A" : "#374151"
                               }}
-                              className="px-3.5 py-2 rounded-full text-xs font-semibold transition cursor-pointer flex items-center gap-1 active:scale-95"
+                              className="px-3.5 py-2 rounded-full text-xs font-semibold border transition cursor-pointer flex items-center gap-1 active:scale-95"
                             >
                               Collapse <ChevronUp className="w-3.5 h-3.5" />
                             </button>
@@ -2268,9 +2278,9 @@ export default function AdminDashboard({ session, onLogout }) {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     style={{
-                      backgroundColor: darkMode ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.035)",
-                      borderColor: darkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.06)",
-                      color: darkMode ? "#ffffff" : "#111827"
+                      backgroundColor: darkMode ? "rgba(255, 255, 255, 0.75)" : "rgba(0,0,0,0.035)",
+                      borderColor: darkMode ? "rgba(255, 255, 255, 0.9)" : "rgba(0,0,0,0.06)",
+                      color: darkMode ? "#17243A" : "#111827"
                     }}
                     className="w-full pl-9 pr-3 py-1.5 text-xs rounded-full border focus:outline-none transition"
                   />
@@ -2280,9 +2290,9 @@ export default function AdminDashboard({ session, onLogout }) {
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
                   style={{
-                    backgroundColor: darkMode ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.035)",
-                    borderColor: darkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.06)",
-                    color: darkMode ? "#e4e4e7" : "#374151"
+                    backgroundColor: darkMode ? "rgba(255, 255, 255, 0.75)" : "rgba(0,0,0,0.035)",
+                    borderColor: darkMode ? "rgba(255, 255, 255, 0.9)" : "rgba(0,0,0,0.06)",
+                    color: darkMode ? "#17243A" : "#374151"
                   }}
                   className="text-xs border rounded-full px-3 py-1.5 focus:outline-none cursor-pointer"
                 >
@@ -2312,23 +2322,23 @@ export default function AdminDashboard({ session, onLogout }) {
                     <div
                       key={s}
                       className="p-4 rounded-2xl animate-pulse flex items-center justify-between gap-4"
-                      style={{ backgroundColor: darkMode ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.03)" }}
+                      style={{ backgroundColor: darkMode ? "rgba(57, 135, 245, 0.05)" : "rgba(0,0,0,0.03)" }}
                     >
                       <div className="space-y-2 flex-1 max-w-xs">
-                        <div className="h-3.5 rounded-full w-2/3" style={{ backgroundColor: darkMode ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)" }} />
-                        <div className="h-2.5 rounded-full w-1/2" style={{ backgroundColor: darkMode ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)" }} />
+                        <div className="h-3.5 rounded-full w-2/3" style={{ backgroundColor: darkMode ? "rgba(57, 135, 245, 0.08)" : "rgba(0,0,0,0.06)" }} />
+                        <div className="h-2.5 rounded-full w-1/2" style={{ backgroundColor: darkMode ? "rgba(57, 135, 245, 0.05)" : "rgba(0,0,0,0.04)" }} />
                       </div>
-                      <div className="h-7 w-20 rounded-full" style={{ backgroundColor: darkMode ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)" }} />
+                      <div className="h-7 w-20 rounded-full" style={{ backgroundColor: darkMode ? "rgba(57, 135, 245, 0.08)" : "rgba(0,0,0,0.06)" }} />
                     </div>
                   ))}
                 </div>
               ) : currentTemplateLinks.length === 0 ? (
                 <div className="p-10 text-center text-gray-500">
-                  <Heart className="w-8 h-8 mx-auto mb-2" style={{ color: "#f97316" }} />
-                  <p className="font-semibold text-sm" style={{ color: darkMode ? "#ffffff" : "#374151" }}>
+                  <Heart className="w-8 h-8 mx-auto mb-2" style={{ color: darkMode ? "#3987F5" : "#f97316" }} />
+                  <p className="font-semibold text-sm" style={{ color: darkMode ? "#17243A" : "#374151" }}>
                     No links for {selectedViewTemplateObj?.name}
                   </p>
-                  <p className="text-xs mt-1" style={{ color: darkMode ? "#a1a1aa" : "#9ca3af" }}>
+                  <p className="text-xs mt-1" style={{ color: darkMode ? "#64748B" : "#9ca3af" }}>
                     Click "New Link" to generate a personalized page with this template!
                   </p>
                   <button
@@ -2479,13 +2489,13 @@ export default function AdminDashboard({ session, onLogout }) {
             <div style={glassCardStyle} className="p-6 sm:p-8 border shadow-sm">
               <div className="mb-6">
                 <h2
-                  style={{ color: darkMode ? "#ffffff" : "#111827" }}
+                  style={{ color: darkMode ? "#17243A" : "#111827" }}
                   className="text-xl font-bold tracking-tight"
                 >
                   Create Personalized Link
                 </h2>
                 <p
-                  style={{ color: darkMode ? "#a1a1aa" : "#6b7280" }}
+                  style={{ color: darkMode ? "#64748B" : "#6b7280" }}
                   className="text-xs mt-1"
                 >
                   Choose a template, change all its customizable content, and generate a client link.
@@ -2758,13 +2768,13 @@ export default function AdminDashboard({ session, onLogout }) {
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
               <div>
                 <h2
-                  style={{ color: darkMode ? "#ffffff" : "#111827" }}
+                  style={{ color: darkMode ? "#17243A" : "#111827" }}
                   className="text-xl font-bold tracking-tight"
                 >
                   Template Registry ({templates.length})
                 </h2>
                 <p
-                  style={{ color: darkMode ? "#a1a1aa" : "#6b7280" }}
+                  style={{ color: darkMode ? "#64748B" : "#6b7280" }}
                   className="text-xs"
                 >
                   All {templates.length} website templates registered in CodeWithAbby engine.
