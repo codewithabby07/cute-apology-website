@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { platformApi } from "../../lib/supabase.js";
 import { getAllTemplates, getTemplate } from "../../registry/index.js";
 import { codeWithAbbyLogo } from "../../logoData.js";
+import { templateThumbnails } from "../../templateThumbnails.js";
 import QrCardModal from "./QrCardModal.jsx";
 import {
   Link as LinkIcon,
@@ -1276,11 +1277,15 @@ export default function AdminDashboard({ session, onLogout }) {
                         >
                           <div className="w-full h-24 rounded-xl overflow-hidden bg-gray-100 mb-2">
                             <img
-                              src={tpl.thumbnailUrl}
+                              src={tpl.thumbnailUrl || templateThumbnails[tpl.id]}
                               alt={tpl.name}
                               className="w-full h-full object-cover"
                               onError={(e) => {
-                                e.target.style.opacity = "0.7";
+                                if (tpl.id && templateThumbnails[tpl.id] && e.target.src !== templateThumbnails[tpl.id]) {
+                                  e.target.src = templateThumbnails[tpl.id];
+                                } else {
+                                  e.target.style.opacity = "0.7";
+                                }
                               }}
                             />
                           </div>
@@ -1472,11 +1477,15 @@ export default function AdminDashboard({ session, onLogout }) {
                 >
                   <div className="relative h-44 bg-gray-100 overflow-hidden group">
                     <img
-                      src={tpl.thumbnailUrl}
+                      src={tpl.thumbnailUrl || templateThumbnails[tpl.id]}
                       alt={tpl.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                       onError={(e) => {
-                        e.target.style.opacity = "0.7";
+                        if (tpl.id && templateThumbnails[tpl.id] && e.target.src !== templateThumbnails[tpl.id]) {
+                          e.target.src = templateThumbnails[tpl.id];
+                        } else {
+                          e.target.style.opacity = "0.7";
+                        }
                       }}
                     />
                     <div className="absolute top-3 right-3">

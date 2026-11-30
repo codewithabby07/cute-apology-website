@@ -1,5 +1,6 @@
 import CuteApologyApp, { defaultTemplateData } from "../CuteApology.jsx";
 import BirthdayWish from "../components/BirthdayWish.jsx";
+import { templateThumbnails } from "../templateThumbnails.js";
 
 /**
  * Reusable Template Registry
@@ -14,7 +15,7 @@ registry.set("birthday-wish", {
   id: "birthday-wish",
   name: "Interactive Birthday Wish Website",
   tagline: "iOS lockscreen notification intro, Spotify-style 'Year Wrapped' stats, interactive candle blow-out, and personal letter.",
-  thumbnailUrl: "/template-covers/birthday-wish.png",
+  thumbnailUrl: templateThumbnails["birthday-wish"] || "/template-covers/birthday-wish.png",
   category: "Birthday & Celebrations",
   isActive: true,
   component: BirthdayWish,
@@ -57,7 +58,7 @@ registry.set("the-sorry-bear", {
   id: "the-sorry-bear",
   name: "The Sorry Bear",
   tagline: "Interactive teddy bear apology microsite with playful animations.",
-  thumbnailUrl: "/template-covers/the-sorry-bear.png",
+  thumbnailUrl: templateThumbnails["the-sorry-bear"] || "/template-covers/the-sorry-bear.png",
   liveUrl: "https://the-sorry-bear-apology-website-temp.vercel.app",
   category: "Apology / Emotional",
   isActive: true,
@@ -82,7 +83,7 @@ registry.set("birthday-premiere", {
   id: "birthday-premiere",
   name: "Birthday Premiere",
   tagline: "The viral cinema premiere ticket & movie countdown celebration experience.",
-  thumbnailUrl: "/template-covers/birthday-premiere.png",
+  thumbnailUrl: templateThumbnails["birthday-premiere"] || "/template-covers/birthday-premiere.png",
   liveUrl: "https://birthday-premiere-website-template.vercel.app",
   category: "Birthday / Cinema",
   isActive: true,
@@ -115,7 +116,7 @@ registry.set("cute-birthday", {
   id: "cute-birthday",
   name: "Cute Birthday Surprise",
   tagline: "Dreamy celebration microsite with confetti, cake-cutting ceremony, and photo carousel.",
-  thumbnailUrl: "/template-covers/cute-birthday.png",
+  thumbnailUrl: templateThumbnails["cute-birthday"] || "/template-covers/cute-birthday.png",
   liveUrl: "https://cute-birthday-website-template-cuti.vercel.app",
   category: "Birthday / Celebration",
   isActive: true,
@@ -148,7 +149,7 @@ registry.set("cute-website-v2", {
   id: "cute-website-v2",
   name: "Cute Website v2 (secret.exe)",
   tagline: "Retro secret.exe password-locked love note with sweet interactive surprises.",
-  thumbnailUrl: "/template-covers/cute-website-v2.png",
+  thumbnailUrl: templateThumbnails["cute-website-v2"] || "/template-covers/cute-website-v2.png",
   liveUrl: "https://cute-website-v2-love-website-templa.vercel.app",
   category: "Love / Romantic Vault",
   isActive: true,
@@ -187,7 +188,7 @@ registry.set("cute-apology", {
   id: "cute-apology",
   name: "Cute Apology Website",
   tagline: "The viral interactive cute apology website with sweet animations, romantic music, and heartfelt letters.",
-  thumbnailUrl: "/template-covers/cute-apology.webp",
+  thumbnailUrl: templateThumbnails["cute-apology"] || "/template-covers/cute-apology.png",
   category: "Romantic / Apology",
   isActive: true,
   component: CuteApologyApp,
