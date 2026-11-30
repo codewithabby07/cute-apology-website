@@ -114,20 +114,21 @@ export default function PersonalizedView({ slug }) {
       ...(linkData.custom_data || {})
     };
 
-    const qParams = new URLSearchParams();
-    qParams.set("slug", slug);
-    const urlSafePayload = {};
+    // Filter payload for safe hash transfer (exclude heavy base64 strings)
+    const cleanPayload = {};
     Object.keys(customDataPayload).forEach((k) => {
       const val = customDataPayload[k];
       if (val === undefined || val === null || k === "photos") return;
       const str = String(val);
-      if (str.startsWith("data:") || str.length > 500) return;
-      urlSafePayload[k] = val;
-      qParams.set(k, str);
+      if (str.startsWith("data:") && str.length > 2000) return;
+      cleanPayload[k] = val;
     });
-    qParams.set("agy_data", JSON.stringify(urlSafePayload));
 
-    const iframeUrl = `${template.liveUrl}?${qParams.toString()}`;
+    // CRITICAL FIX FOR 414 URI_TOO_LONG:
+    // 1. Keep the HTTP query string tiny (?slug=...) so Vercel Edge Server never returns 414 URI_TOO_LONG
+    // 2. Put customization JSON into the URL hash (#agy_data=...) which is client-side only and NEVER sent over HTTP to Vercel
+    const hashData = encodeURIComponent(JSON.stringify(cleanPayload));
+    const iframeUrl = `${template.liveUrl}?slug=${encodeURIComponent(slug)}#agy_data=${hashData}`;
 
     const sendDataToIframe = (iframeEl) => {
       if (!iframeEl || !iframeEl.contentWindow) return;
