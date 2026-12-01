@@ -1,11 +1,10 @@
-// CodeWithAbby Admin Service Worker v3 — Background Push + Fast Cache
+// CodeWithAbby Admin Service Worker v4 — Background Push + Network-First Entry
 // Handles: Offline caching, background order polling, Web Push, notification click
 
-const CACHE_NAME = 'abby-admin-v3';
+const CACHE_NAME = 'abby-admin-v4';
 const STATIC_ASSETS = [
   '/',
   '/admin',
-  '/styles.css',
   '/manifest.json',
   '/logo.webp',
   '/icon-192.png',
@@ -61,7 +60,25 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // For static assets: cache first, network fallback
+  // For entry scripts & styles: ALWAYS network first so deploys take effect immediately
+  if (
+    url.pathname === '/chunks/index.js' ||
+    url.pathname === '/bundle.js' ||
+    url.pathname === '/styles.css'
+  ) {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
+          return res;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // For hashed chunks & static images: cache first, network fallback
   if (
     url.pathname.endsWith('.css') ||
     url.pathname.endsWith('.js') ||

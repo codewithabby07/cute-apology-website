@@ -2559,6 +2559,35 @@ export default function AdminDashboard({ session, onLogout }) {
                                 )}
                               </button>
                             </div>
+                            {/* Mobile quick actions so Pause & Open are visible without horizontal scroll */}
+                            <div className="flex sm:hidden items-center gap-1.5 mt-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleActive(link)}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold transition ${
+                                  link.is_active
+                                    ? "bg-amber-50 text-amber-700 border border-amber-200"
+                                    : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                }`}
+                              >
+                                {link.is_active ? <Pause className="w-2.5 h-2.5" /> : <Play className="w-2.5 h-2.5" />}
+                                {link.is_active ? "Pause" : "Resume"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openInAppPreview(getShareableUrl(link), `${link.receiver_name || link.slug}`)}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-700"
+                              >
+                                <Eye className="w-2.5 h-2.5" /> Open
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setQrModalLink(link)}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-[#9E1030]"
+                              >
+                                <QrCode className="w-2.5 h-2.5" /> QR
+                              </button>
+                            </div>
                           </td>
 
                           {/* Couple */}

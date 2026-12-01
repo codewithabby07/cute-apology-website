@@ -2,7 +2,7 @@ const SUPABASE_URL = process.env.VITE_SUPABASE_URL || "https://jbgygpuoiqgfklqor
 const SUPABASE_KEY =
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
   process.env.VITE_SUPABASE_ANON_KEY ||
-  "sb_publishable_q60_37j73282zA631s681g_J8s0qV5T";
+  "sb_publishable_bVu5Htub3D0BrWW4f8yvYA_xPUNMgtQ";
 
 const VAPID_PUBLIC_KEY =
   process.env.VAPID_PUBLIC_KEY ||

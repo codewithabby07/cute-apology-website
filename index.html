@@ -50,15 +50,23 @@
 
   <!-- Standalone Application Bundle -->
   <!-- Primary: ESM module with code splitting for fast initial load -->
-  <script type="module" src="/chunks/index.js"></script>
+  <script type="module" src="/chunks/index.js?v=4"></script>
   <!-- Fallback: IIFE bundle for older browsers / browsers that don't support modules -->
-  <script nomodule src="/bundle.js?v=3.0"></script>
+  <script nomodule src="/bundle.js?v=4.0"></script>
 
   <!-- Service Worker Registration for PWA & Offline Support -->
   <script>
     if ('serviceWorker' in navigator) {
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!refreshing) {
+          refreshing = true;
+          window.location.reload();
+        }
+      });
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js').then(reg => {
+          reg.update().catch(() => {});
           console.log('[PWA] Service Worker registered:', reg.scope);
         }).catch(err => {
           console.log('[PWA] Service Worker registration failed:', err);
