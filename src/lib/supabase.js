@@ -158,7 +158,8 @@ const LIGHT_SELECT = [
   "note:custom_data->note",
   "first_opened_at:custom_data->first_opened_at",
   "last_opened_at:custom_data->last_opened_at",
-  "unlockAt:custom_data->unlockAt"
+  "unlockAt:custom_data->unlockAt",
+  "birthdayDate:custom_data->birthdayDate"
 ].join(",");
 
 function normalizeLightRow(row) {
@@ -182,7 +183,8 @@ function normalizeLightRow(row) {
     "note",
     "first_opened_at",
     "last_opened_at",
-    "unlockAt"
+    "unlockAt",
+    "birthdayDate"
   ];
   for (const k of keys) {
     if (row[k] !== undefined && row[k] !== null) {

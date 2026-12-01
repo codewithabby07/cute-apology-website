@@ -4,7 +4,8 @@
   "description": "Cute Apology Website template - personalized from Gugu to Saibun",
   "scripts": {
     "start": "node dev-server.js",
-    "build": "node build.js"
+    "build": "node build.js",
+    "test": "node tests/smoke.js"
   },
   "keywords": [
     "apology",

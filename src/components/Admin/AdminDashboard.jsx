@@ -2458,7 +2458,7 @@ export default function AdminDashboard({ session, onLogout }) {
             {/* Header with Compact Template Dropdown Selector */}
             <div
               style={glassCardStyle}
-              className="p-4 border shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+              className="relative z-30 p-4 border shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
             >
               {/* Dropdown Selector */}
               <div className="relative" ref={dropdownRef}>
@@ -2493,7 +2493,7 @@ export default function AdminDashboard({ session, onLogout }) {
 
                 {/* Dropdown Menu */}
                 {templateDropdownOpen && (
-                  <div className="absolute left-0 top-full mt-2 w-72 sm:w-80 bg-white border border-[#f1dede] rounded-2xl shadow-xl z-50 p-2 space-y-1">
+                  <div className="absolute left-0 top-full mt-2 w-72 sm:w-80 max-h-80 overflow-y-auto bg-white border border-[#f1dede] rounded-2xl shadow-2xl z-50 p-2 space-y-1">
                     <div className="px-3 py-1.5 text-[10px] uppercase font-bold text-gray-400 tracking-wider">
                       Switch Template
                     </div>
@@ -2611,7 +2611,7 @@ export default function AdminDashboard({ session, onLogout }) {
             </div>
 
             {/* Current Template Links Table */}
-            <div style={glassCardStyle} className="border shadow-xs overflow-hidden">
+            <div style={glassCardStyle} className="relative z-10 border shadow-xs overflow-hidden">
               {loading ? (
                 <div className="p-6 space-y-3">
                   {[1, 2, 3].map((s) => (
@@ -2639,7 +2639,12 @@ export default function AdminDashboard({ session, onLogout }) {
                   </p>
                   <button
                     onClick={() => {
-                      setSelectedTemplate(currentViewTemplate);
+                      const targetTpl = currentViewTemplate === "all" ? "birthday-wish" : currentViewTemplate;
+                      const tplObj = getTemplate(targetTpl);
+                      setSelectedTemplate(targetTpl);
+                      setDynamicFormData(tplObj?.defaultData ? { ...tplObj.defaultData } : { senderName: "", receiverName: "" });
+                      setCustomSlug("");
+                      setCreatedLinkResult(null);
                       setActiveTab("create");
                     }}
                     style={orangeGlowBtnStyle}

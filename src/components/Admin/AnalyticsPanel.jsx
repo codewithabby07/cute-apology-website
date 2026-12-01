@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { TrendingUp, Download, IndianRupee, CheckCircle2, Clock, Eye, Sparkles } from "lucide-react";
+import { TrendingUp, Download, IndianRupee, CheckCircle2, Clock, Eye, Sparkles, Cake, Share2 } from "lucide-react";
 
 function parsePrice(priceStr) {
   if (!priceStr) return 99;
@@ -111,6 +111,50 @@ export default function AnalyticsPanel({ orders = [], links = [], darkMode = fal
 
   const completionRate = orders.length > 0 ? Math.round((analytics.completedCount / orders.length) * 100) : 0;
 
+  // Upcoming Birthdays & Repeat-Sales Reminders (#7)
+  const upcomingBirthdays = useMemo(() => {
+    const months = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const list = [];
+
+    const parseBday = (str) => {
+      if (!str) return null;
+      const m = String(str).toLowerCase().match(/(\d{1,2})\s+([a-z]{3,})/);
+      if (!m) return null;
+      const day = parseInt(m[1], 10);
+      const mon = months[m[2].slice(0, 3)];
+      if (mon === undefined || isNaN(day)) return null;
+      let dt = new Date(now.getFullYear(), mon, day);
+      if (dt.getTime() < todayStart) {
+        dt = new Date(now.getFullYear() + 1, mon, day);
+      }
+      const daysLeft = Math.round((dt.getTime() - todayStart) / 86400000);
+      return { daysLeft, label: `${day} ${m[2].slice(0, 3).toUpperCase()}` };
+    };
+
+    const seen = new Set();
+    [...links, ...orders].forEach((item) => {
+      const bday = parseBday(item.custom_data?.birthdayDate);
+      if (!bday) return;
+      const rec = (item.receiver_name || "").trim();
+      const snd = (item.sender_name || item.custom_data?.customerName || "").trim();
+      const key = `${rec.toLowerCase()}-${bday.label}`;
+      if (!rec || seen.has(key)) return;
+      seen.add(key);
+      list.push({
+        id: item.id,
+        receiver: rec,
+        sender: snd || "Friend",
+        phone: (item.custom_data?.customerWhatsapp || "").replace(/[^0-9]/g, ""),
+        dateLabel: bday.label,
+        daysLeft: bday.daysLeft
+      });
+    });
+
+    return list.sort((a, b) => a.daysLeft - b.daysLeft).slice(0, 6);
+  }, [links, orders]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -192,6 +236,49 @@ export default function AnalyticsPanel({ orders = [], links = [], darkMode = fal
                       }}
                     />
                   </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Upcoming Birthdays & Repeat-Sales Reminders (#7) */}
+      <div style={{ ...glassCardStyle, borderRadius: "24px" }} className="p-5 border">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-bold flex items-center gap-1.5" style={{ color: darkMode ? "#17243A" : "#111827" }}>
+            <Cake className="w-4 h-4 text-[#d84b5a]" /> Upcoming Birthdays (Repeat Sales)
+          </h3>
+          <span className="text-[11px] text-gray-400 font-medium">Auto-sorted by nearest date</span>
+        </div>
+
+        {upcomingBirthdays.length === 0 ? (
+          <p className="text-xs text-gray-400">No birthday dates recorded on links yet.</p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {upcomingBirthdays.map((b) => {
+              const msg = encodeURIComponent(
+                `Hey ${b.sender}! 🎂 ${b.receiver}'s birthday (${b.dateLabel}) is coming up in ${b.daysLeft} days! ❤️\n\nWant a brand new personalized 2027 surprise website with a special repeat-client discount? Let me know! ✨`
+              );
+              const waLink = b.phone ? `https://wa.me/${b.phone}?text=${msg}` : `https://api.whatsapp.com/send?text=${msg}`;
+              return (
+                <div key={b.id} className="p-3 rounded-2xl bg-white/75 border border-gray-200 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-gray-900 truncate">
+                      {b.receiver} <span className="text-gray-400 font-normal">({b.dateLabel})</span>
+                    </p>
+                    <p className="text-[11px] text-gray-500 truncate">
+                      Client: {b.sender} • <span className="font-semibold text-[#d84b5a]">{b.daysLeft === 0 ? "Today! 🎉" : `In ${b.daysLeft} days`}</span>
+                    </p>
+                  </div>
+                  <a
+                    href={waLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-2.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold flex items-center gap-1 shrink-0 transition"
+                  >
+                    <Share2 className="w-3 h-3" /> Offer
+                  </a>
                 </div>
               );
             })}
