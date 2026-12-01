@@ -155,7 +155,10 @@ const LIGHT_SELECT = [
   "createdAt:custom_data->createdAt",
   "updatedAt:custom_data->updatedAt",
   "notes:custom_data->notes",
-  "note:custom_data->note"
+  "note:custom_data->note",
+  "first_opened_at:custom_data->first_opened_at",
+  "last_opened_at:custom_data->last_opened_at",
+  "unlockAt:custom_data->unlockAt"
 ].join(",");
 
 function normalizeLightRow(row) {
@@ -176,7 +179,10 @@ function normalizeLightRow(row) {
     "createdAt",
     "updatedAt",
     "notes",
-    "note"
+    "note",
+    "first_opened_at",
+    "last_opened_at",
+    "unlockAt"
   ];
   for (const k of keys) {
     if (row[k] !== undefined && row[k] !== null) {
@@ -380,28 +386,46 @@ export const platformApi = {
     return found || null;
   },
 
-  // --- Increment Link Views ---
+  // --- Increment Link Views + Record First/Last Opened Timestamp ---
   async recordLinkView(slug) {
     if (!slug) return;
     const cleanSlug = slug.trim().toLowerCase();
+    const nowIso = new Date().toISOString();
 
     if (isConfigured && supabase) {
       try {
         await supabase.rpc("increment_link_views", { target_slug: cleanSlug });
-      } catch (e) {
-        try {
+      } catch (e) {}
+      try {
+        const { data: row } = await supabase
+          .from("personalized_links")
+          .select("id, views_count, custom_data")
+          .eq("slug", cleanSlug)
+          .single();
+        if (row) {
+          const cd = row.custom_data || {};
+          const nextCustom = {
+            ...cd,
+            first_opened_at: cd.first_opened_at || nowIso,
+            last_opened_at: nowIso
+          };
           await supabase
             .from("personalized_links")
-            .update({ views_count: (await this.getLinkBySlug(cleanSlug))?.views_count + 1 || 1 })
-            .eq("slug", cleanSlug);
-        } catch (err) {}
-      }
+            .update({ custom_data: nextCustom })
+            .eq("id", row.id);
+        }
+      } catch (err) {}
     }
 
     const links = getStoredLinks();
     const index = links.findIndex(l => l.slug.toLowerCase() === cleanSlug);
     if (index !== -1) {
       links[index].views_count = (links[index].views_count || 0) + 1;
+      links[index].custom_data = {
+        ...(links[index].custom_data || {}),
+        first_opened_at: links[index].custom_data?.first_opened_at || nowIso,
+        last_opened_at: nowIso
+      };
       saveStoredLinks(links);
     }
   },

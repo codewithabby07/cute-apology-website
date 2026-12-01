@@ -1333,6 +1333,36 @@ Today, I just want you to feel loved, appreciated and celebrated because someone
     if (payload.photo2) config.photo2 = payload.photo2;
     if (payload.photo3) config.photo3 = payload.photo3;
 
+    // Apply optional per-link color theme & font preset
+    if (payload.themePreset && payload.themePreset !== 'default') {
+      const themeMap = {
+        rose: { accent: '#E11D48', bg: '#FFF1F2', hero: '#FB7185' },
+        lavender: { accent: '#7C3AED', bg: '#F5F3FF', hero: '#8B5CF6' },
+        gold: { accent: '#D97706', bg: '#FFFBEB', hero: '#F59E0B' },
+        sky: { accent: '#0284C7', bg: '#F0F9FF', hero: '#38BDF8' }
+      };
+      const t = themeMap[payload.themePreset];
+      if (t) {
+        const rootStyle = document.documentElement.style;
+        rootStyle.setProperty('--f-accent', t.accent);
+        rootStyle.setProperty('--f-bg', t.bg);
+        rootStyle.setProperty('--f-hero', t.hero);
+        rootStyle.setProperty('--f-pop1', t.accent);
+      }
+    }
+    if (payload.fontPreset && payload.fontPreset !== 'default') {
+      const fontMap = {
+        serif: "'Playfair Display', Georgia, serif",
+        editorial: "'Cormorant Garamond', Georgia, serif",
+        modern: "'Montserrat', system-ui, sans-serif"
+      };
+      const f = fontMap[payload.fontPreset];
+      if (f) {
+        document.documentElement.style.setProperty('--f-display', f);
+        document.documentElement.style.setProperty('--f-serif', f);
+      }
+    }
+
     applyBirthdayDate();
     applyPersonalizedName();
     applyAgeAndCandles();

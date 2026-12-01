@@ -8,6 +8,15 @@ export default function PersonalizedView({ slug }) {
   const [linkData, setLinkData] = useState(null);
   const [notFound, setNotFound] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  const [nowTs, setNowTs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!linkData?.custom_data?.unlockAt) return;
+    const target = new Date(linkData.custom_data.unlockAt).getTime();
+    if (isNaN(target) || Date.now() >= target) return;
+    const timer = setInterval(() => setNowTs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [linkData]);
 
   useEffect(() => {
     let isMounted = true;
@@ -108,6 +117,53 @@ export default function PersonalizedView({ slug }) {
               CodeWithAbby
             </a>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Scheduled Midnight Countdown Lock Screen
+  const unlockAtStr = linkData.custom_data?.unlockAt;
+  const unlockTargetTs = unlockAtStr ? new Date(unlockAtStr).getTime() : 0;
+  if (unlockTargetTs && !isNaN(unlockTargetTs) && nowTs < unlockTargetTs) {
+    const diffSec = Math.max(0, Math.floor((unlockTargetTs - nowTs) / 1000));
+    const hrs = Math.floor(diffSec / 3600);
+    const mins = Math.floor((diffSec % 3600) / 60);
+    const secs = diffSec % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#FFF5F8] via-[#FFEAF1] to-[#FFD9E5] p-4 font-['Montserrat']">
+        <div className="max-w-md w-full bg-white/90 backdrop-blur-md rounded-3xl p-8 text-center shadow-xl border border-pink-100">
+          <div className="w-20 h-20 mx-auto mb-5 rounded-full bg-rose-50 flex items-center justify-center text-4xl shadow-inner">
+            ⏳
+          </div>
+          <p className="text-xs font-bold uppercase tracking-widest text-[#d84b5a] mb-2">
+            Special Surprise Locked
+          </p>
+          <h2 className="text-2xl font-bold text-gray-900 font-['Playfair_Display'] mb-2">
+            For {linkData.receiver_name || "You"} ❤️
+          </h2>
+          <p className="text-xs text-gray-500 mb-6">
+            {linkData.sender_name || "Someone Special"} scheduled this surprise to unlock soon!
+          </p>
+
+          <div className="grid grid-cols-3 gap-2.5 mb-6">
+            {[
+              [pad(hrs), "Hours"],
+              [pad(mins), "Minutes"],
+              [pad(secs), "Seconds"]
+            ].map(([val, lbl]) => (
+              <div key={lbl} className="bg-rose-50/80 border border-rose-100 rounded-2xl py-3">
+                <div className="text-2xl font-extrabold text-[#9E1030] font-mono">{val}</div>
+                <div className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">{lbl}</div>
+              </div>
+            ))}
+          </div>
+
+          <p className="text-[11px] text-gray-400">
+            Unlocks on {new Date(unlockTargetTs).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+          </p>
         </div>
       </div>
     );

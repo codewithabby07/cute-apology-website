@@ -5,7 +5,9 @@ import { codeWithAbbyLogo } from "../../logoData.js";
 import { templateThumbnails } from "../../templateThumbnails.js";
 import QrCardModal from "./QrCardModal.jsx";
 import OrderReceiptModal from "./OrderReceiptModal.jsx";
+import AnalyticsPanel from "./AnalyticsPanel.jsx";
 import { LINK_COLOR_THEMES, LINK_FONT_PRESETS } from "../../lib/linkThemes.js";
+import { uploadImageSmart, uploadAudioSmart, checkStorageCdnStatus } from "../../lib/mediaStorage.js";
 import {
   Link as LinkIcon,
   Copy,
@@ -54,7 +56,11 @@ import {
   Sun,
   Moon,
   Receipt,
-  Palette
+  Palette,
+  Menu,
+  BarChart3,
+  Settings,
+  Database
 } from "lucide-react";
 
 /**
@@ -109,8 +115,8 @@ function ImageUploadField({ label, value, onChange, required }) {
     if (!file) return;
     setIsProcessing(true);
     try {
-      const base64 = await resizeImageToBase64(file);
-      onChange(base64);
+      const res = await uploadImageSmart(file);
+      onChange(res.url);
     } catch (err) {
       console.error("Error processing image:", err);
       alert("Could not process image. Please try another file.");
@@ -198,16 +204,14 @@ function AudioUploadField({ label, value, onChange, required = false }) {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     setIsProcessing(true);
-    const reader = new FileReader();
-    reader.onload = () => {
-      onChange(reader.result);
-      setIsProcessing(false);
-    };
-    reader.onerror = () => {
+    try {
+      const res = await uploadAudioSmart(file);
+      onChange(res.url);
+    } catch (err) {
       alert("Could not read audio file.");
+    } finally {
       setIsProcessing(false);
-    };
-    reader.readAsDataURL(file);
+    }
   };
 
   return (
@@ -277,7 +281,13 @@ function AudioUploadField({ label, value, onChange, required = false }) {
 export default function AdminDashboard({ session, onLogout }) {
   const [links, setLinks] = useState(() => platformApi.getCachedLinksSync());
   const [loading, setLoading] = useState(() => platformApi.getCachedLinksSync().length === 0);
-  const [activeTab, setActiveTab] = useState("links"); // "links" | "create" | "templates"
+  const [activeTab, setActiveTab] = useState("links"); // "orders" | "links" | "create" | "templates" | "analytics" | "settings"
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [cdnStatus, setCdnStatus] = useState({ ready: false, reason: "Checking..." });
+
+  useEffect(() => {
+    checkStorageCdnStatus().then(setCdnStatus).catch(() => {});
+  }, []);
 
   // In-App Template Viewer (prevents hardware Back button from exiting the PWA)
   const [inAppPreview, setInAppPreview] = useState(null); // { url, title } | null
@@ -1153,12 +1163,30 @@ export default function AdminDashboard({ session, onLogout }) {
               }
         }
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          {/* Clean Hamburger Menu Button */}
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            style={{
+              backgroundColor: darkMode ? "rgba(57, 135, 245, 0.14)" : "rgba(0, 0, 0, 0.05)",
+              borderColor: darkMode ? "rgba(57, 135, 245, 0.25)" : "rgba(0, 0, 0, 0.06)",
+              color: darkMode ? "#17243A" : "#111827"
+            }}
+            className="p-2 rounded-xl border transition cursor-pointer active:scale-95 flex items-center justify-center relative"
+            title="Open Navigation Menu"
+          >
+            <Menu className="w-5 h-5" />
+            {metrics.pendingOrders > 0 && (
+              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
+            )}
+          </button>
+
           <div className="relative">
             <img
               src={codeWithAbbyLogo}
               alt="CodeWithAbby Logo"
-              className="w-10 h-10 rounded-[14px] object-cover shadow-sm"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-[14px] object-cover shadow-sm"
               style={{
                 border: darkMode ? "1px solid rgba(255,255,255,0.85)" : "1px solid rgba(0,0,0,0.06)"
               }}
@@ -1176,16 +1204,26 @@ export default function AdminDashboard({ session, onLogout }) {
               CodeWithAbby
             </h1>
             <p
-              className="text-[11px] font-semibold"
+              className="text-[11px] font-semibold capitalize"
               style={{ color: darkMode ? "#3987F5" : "#ea580c" }}
             >
-              Admin Studio
+              {activeTab === "analytics"
+                ? "Analytics & Export"
+                : activeTab === "settings"
+                ? "System & CDN"
+                : activeTab === "create"
+                ? "Create New Link"
+                : activeTab === "orders"
+                ? "Client Orders"
+                : activeTab === "templates"
+                ? "Templates"
+                : "Admin Studio"}
             </p>
           </div>
         </div>
 
-        {/* User / Theme / PWA / Sound & Notifications */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5">
+        {/* Clean Minimal Right Actions: Theme + Alerts + Logout */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
           {/* Theme Switcher: Orange Liquid Glass <-> Ice Blue Liquid Glass */}
           <button
             type="button"
@@ -1200,20 +1238,6 @@ export default function AdminDashboard({ session, onLogout }) {
           >
             {darkMode ? <Sun className="w-4 h-4 text-[#ea580c]" /> : <Sparkles className="w-4 h-4 text-[#3987F5]" />}
           </button>
-
-          {/* Download / Install App Button - Hidden once app is downloaded/installed */}
-          {!isAppInstalled && (
-            <button
-              type="button"
-              onClick={handleInstallAppClick}
-              style={primaryGlowBtnStyle}
-              className="px-3.5 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title="Download & Install CodeWithAbby Admin as an App on your Phone or PC"
-            >
-              <Smartphone className="w-3.5 h-3.5" />
-              <span className="hidden xs:inline">Download App</span>
-            </button>
-          )}
 
           {/* Browser Notifications Toggle */}
           <button
@@ -1232,7 +1256,7 @@ export default function AdminDashboard({ session, onLogout }) {
                     color: darkMode ? "#3987F5" : "#c2410c"
                   }
             }
-            className="px-3 py-1.5 rounded-full text-xs font-semibold border transition flex items-center gap-1.5 cursor-pointer active:scale-95"
+            className="px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold border transition flex items-center gap-1.5 cursor-pointer active:scale-95"
             title={notifPermission === "granted" ? "Order Notifications Active" : "Click to Enable Browser Notifications"}
           >
             {notifPermission === "granted" ? (
@@ -1243,36 +1267,9 @@ export default function AdminDashboard({ session, onLogout }) {
             ) : (
               <>
                 <BellRing className="w-3.5 h-3.5 animate-bounce" />
-                <span>Enable Alerts</span>
+                <span className="hidden xs:inline">Enable Alerts</span>
               </>
             )}
-          </button>
-
-          {/* Sound Alert Toggle */}
-          <button
-            type="button"
-            onClick={() => {
-              const next = !soundEnabled;
-              setSoundEnabled(next);
-              if (next) playOrderChime();
-            }}
-            style={
-              soundEnabled
-                ? {
-                    backgroundColor: darkMode ? "rgba(57, 135, 245, 0.12)" : "rgba(255, 247, 237, 0.95)",
-                    borderColor: darkMode ? "rgba(120, 184, 255, 0.4)" : "#fed7aa",
-                    color: darkMode ? "#3987F5" : "#ea580c"
-                  }
-                : {
-                    backgroundColor: darkMode ? "rgba(255, 255, 255, 0.6)" : "rgba(0, 0, 0, 0.04)",
-                    borderColor: darkMode ? "rgba(255, 255, 255, 0.85)" : "rgba(0, 0, 0, 0.06)",
-                    color: "#9ca3af"
-                  }
-            }
-            className="p-2 rounded-full border transition cursor-pointer active:scale-95"
-            title={soundEnabled ? "Order Sound Active (Click to Mute)" : "Order Sound Muted (Click to Unmute)"}
-          >
-            {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>
 
           {onLogout && (
@@ -1290,6 +1287,113 @@ export default function AdminDashboard({ session, onLogout }) {
           )}
         </div>
       </header>
+
+      {/* ============================================================================== */}
+      {/* SLIDE-OVER HAMBURGER NAVIGATION DRAWER (ZERO CLUTTER ARCHITECTURE)            */}
+      {/* ============================================================================== */}
+      {menuOpen && (
+        <div className="fixed inset-0 z-50 flex">
+          <div
+            className="fixed inset-0 bg-black/40 backdrop-blur-xs"
+            onClick={() => setMenuOpen(false)}
+          />
+          <aside
+            className="relative z-10 w-72 max-w-[85vw] h-full p-5 flex flex-col justify-between border-r shadow-2xl overflow-y-auto"
+            style={{
+              backgroundColor: darkMode ? "rgba(234, 243, 255, 0.96)" : "rgba(255, 255, 255, 0.96)",
+              borderColor: darkMode ? "rgba(255, 255, 255, 0.9)" : "#f1dede",
+              backdropFilter: "blur(32px)"
+            }}
+          >
+            <div className="space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-black/5">
+                <div className="flex items-center gap-2.5">
+                  <img src={codeWithAbbyLogo} alt="Logo" className="w-9 h-9 rounded-xl object-cover" />
+                  <div>
+                    <p className="text-sm font-bold text-gray-900">CodeWithAbby</p>
+                    <p className="text-[10px] font-semibold text-gray-500">Studio Menu</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen(false)}
+                  className="p-1.5 rounded-full bg-black/5 hover:bg-black/10 text-gray-600 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <nav className="space-y-1.5">
+                {[
+                  { id: "orders", label: "Client Orders", icon: Inbox, badge: metrics.pendingOrders > 0 ? `${metrics.pendingOrders} New` : `${orders.length}` },
+                  { id: "links", label: "Manage Links", icon: LinkIcon, badge: `${links.length}` },
+                  { id: "create", label: "Create New Link", icon: Plus },
+                  { id: "templates", label: "Templates Gallery", icon: Layers, badge: `${templates.length}` },
+                  { id: "analytics", label: "Analytics & CSV Export", icon: BarChart3, highlight: true },
+                  { id: "settings", label: "System, CDN & Alerts", icon: Settings }
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(item.id);
+                        setMenuOpen(false);
+                      }}
+                      style={active ? primaryGlowBtnStyle : undefined}
+                      className={`w-full px-3.5 py-2.5 rounded-2xl text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                        active
+                          ? "shadow-sm"
+                          : "text-gray-700 hover:bg-black/5"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon className="w-4 h-4" />
+                        <span>{item.label}</span>
+                      </span>
+                      {item.badge && (
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                            active ? "bg-white/25 text-white" : "bg-black/5 text-gray-600"
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+
+            <div className="pt-4 border-t border-black/5 space-y-2 text-xs">
+              <div className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-black/[0.03]">
+                <span className="text-gray-600 font-medium flex items-center gap-1.5">
+                  <Database className="w-3.5 h-3.5 text-emerald-600" /> Media Mode
+                </span>
+                <span className="text-[10px] font-bold text-emerald-700">
+                  {cdnStatus.ready ? "CDN Active" : "Compressed"}
+                </span>
+              </div>
+              {!isAppInstalled && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    handleInstallAppClick();
+                  }}
+                  style={primaryGlowBtnStyle}
+                  className="w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Smartphone className="w-3.5 h-3.5" /> Install Admin App
+                </button>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
 
       {/* Main Container */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
@@ -2619,12 +2723,19 @@ export default function AdminDashboard({ session, onLogout }) {
                             </div>
                           </td>
 
-                          {/* Views */}
+                          {/* Views & First Opened */}
                           <td className="py-3 px-4 text-center text-gray-600 font-medium">
                             <span className="inline-flex items-center gap-1">
                               <Eye className="w-3 h-3 text-gray-400" />
                               {link.views_count || 0}
                             </span>
+                            {link.custom_data?.first_opened_at ? (
+                              <div className="text-[10px] text-emerald-600 font-semibold mt-0.5 whitespace-nowrap">
+                                👀 {new Date(link.custom_data.first_opened_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                              </div>
+                            ) : (
+                              <div className="text-[10px] text-gray-400 mt-0.5">Unopened</div>
+                            )}
                           </td>
 
                           {/* Status */}
@@ -2889,6 +3000,48 @@ export default function AdminDashboard({ session, onLogout }) {
                   </select>
                 </div>
 
+                {/* Scheduled Midnight Unlock (#2) */}
+                <div className="p-4 rounded-2xl bg-white border border-gray-200 space-y-2.5">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <label className="block text-xs font-bold text-gray-800 flex items-center gap-1.5 uppercase tracking-wider">
+                      <Clock className="w-3.5 h-3.5 text-[#d84b5a]" /> Scheduled Unlock (Optional)
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const d = new Date();
+                          d.setDate(d.getDate() + 1);
+                          d.setHours(0, 0, 0, 0);
+                          const localIso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+                          handleDynamicFieldChange("unlockAt", localIso);
+                        }}
+                        className="px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-[#9E1030] text-[10px] font-bold cursor-pointer transition"
+                      >
+                        🌙 Tonight 12:00 AM
+                      </button>
+                      {dynamicFormData.unlockAt && (
+                        <button
+                          type="button"
+                          onClick={() => handleDynamicFieldChange("unlockAt", "")}
+                          className="px-2 py-1 rounded-full bg-gray-100 text-gray-600 text-[10px] font-semibold cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <input
+                    type="datetime-local"
+                    value={dynamicFormData.unlockAt || ""}
+                    onChange={(e) => handleDynamicFieldChange("unlockAt", e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
+                  />
+                  <p className="text-[11px] text-gray-400">
+                    Leave blank to unlock immediately. Set a time to show a live countdown lock screen until unlock!
+                  </p>
+                </div>
+
                 {/* Custom Domain / Editable Prefix (Option 6: No domain purchase needed) */}
                 <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-3">
                   <div className="flex items-center justify-between">
@@ -3126,6 +3279,72 @@ export default function AdminDashboard({ session, onLogout }) {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================================== */}
+        {/* TAB 4: BUSINESS ANALYTICS & CSV EXPORT (#3)                                    */}
+        {/* ============================================================================== */}
+        {activeTab === "analytics" && (
+          <AnalyticsPanel
+            orders={orders}
+            links={links}
+            darkMode={darkMode}
+            glassCardStyle={glassCardStyle}
+          />
+        )}
+
+        {/* ============================================================================== */}
+        {/* TAB 5: SYSTEM, CDN & ALERTS SETTINGS (CLEAN SEPARATION)                        */}
+        {/* ============================================================================== */}
+        {activeTab === "settings" && (
+          <div className="space-y-4">
+            <div style={glassCardStyle} className="p-5 border space-y-4">
+              <h2 className="text-lg font-bold font-['Playfair_Display']" style={{ color: darkMode ? "#17243A" : "#111827" }}>
+                System, CDN & Notification Controls
+              </h2>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-4 rounded-2xl bg-white/80 border border-gray-200 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+                      <Database className="w-4 h-4 text-emerald-600" /> Media Storage CDN
+                    </span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${cdnStatus.ready ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+                      {cdnStatus.ready ? "CDN Bucket Ready" : "Compressed Fallback"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500">{cdnStatus.reason}</p>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-white/80 border border-gray-200 space-y-2.5">
+                  <span className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+                    <Bell className="w-4 h-4 text-[#d84b5a]" /> Order Sound & Alerts
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !soundEnabled;
+                        setSoundEnabled(next);
+                        if (next) playOrderChime();
+                      }}
+                      className="px-3 py-1.5 rounded-full border border-gray-200 bg-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-emerald-600" /> : <VolumeX className="w-3.5 h-3.5 text-gray-400" />}
+                      {soundEnabled ? "Sound: ON" : "Sound: MUTED"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={requestNotificationPermission}
+                      className="px-3 py-1.5 rounded-full bg-gray-900 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      {notifPermission === "granted" ? "Re-sync Push Alerts" : "Enable Push Alerts"}
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         )}
