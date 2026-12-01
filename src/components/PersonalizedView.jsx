@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { platformApi } from "../lib/supabase.js";
 import { getTemplate } from "../registry/index.js";
+import { getColorTheme, getFontPreset } from "../lib/linkThemes.js";
 
 export default function PersonalizedView({ slug }) {
   const [loading, setLoading] = useState(true);
@@ -182,11 +183,27 @@ export default function PersonalizedView({ slug }) {
     );
   }
 
+  const colorTheme = getColorTheme(linkData.custom_data?.themePreset);
+  const fontPreset = getFontPreset(linkData.custom_data?.fontPreset);
+  const hasCustomTheme = colorTheme.id !== "default" || fontPreset.id !== "default";
+
   return (
-    <TemplateComponent
-      senderName={linkData.sender_name}
-      receiverName={linkData.receiver_name}
-      customData={linkData.custom_data}
-    />
+    <div
+      style={
+        hasCustomTheme
+          ? {
+              ...(colorTheme.bg ? { backgroundColor: colorTheme.bg, "--theme-accent": colorTheme.accent } : {}),
+              ...(fontPreset.css ? { fontFamily: fontPreset.css } : {})
+            }
+          : undefined
+      }
+      className={hasCustomTheme ? "min-h-screen transition-colors" : undefined}
+    >
+      <TemplateComponent
+        senderName={linkData.sender_name}
+        receiverName={linkData.receiver_name}
+        customData={linkData.custom_data}
+      />
+    </div>
   );
 }

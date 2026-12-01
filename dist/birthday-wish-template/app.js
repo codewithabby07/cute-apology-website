@@ -1100,7 +1100,7 @@ May this new chapter be gentle with you. May it bring you peaceful mornings, une
 I hope you laugh a little louder, smile a little brighter, believe in yourself a little more and find happiness even in the smallest things.
 
 Today, I just want you to feel loved, appreciated and celebrated because someone as precious as you deserves nothing less. 🤍`,
-    photo: urlParams.get('photo') || agyData.photo || agyData.photo1 || '',
+    photo: urlParams.get('photo') || agyData.photo || agyData.photo1 || (agyData.hideDefaultPhoto ? '' : 'assets/photos/srishti.jpg'),
     photo2: urlParams.get('photo2') || agyData.photo2 || '',
     photo3: urlParams.get('photo3') || agyData.photo3 || ''
   };

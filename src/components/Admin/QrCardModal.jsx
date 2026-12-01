@@ -443,12 +443,44 @@ export default function QrCardModal({ link, url, onClose }) {
     }
   };
 
-  // Share on WhatsApp
-  const handleWhatsAppShare = () => {
-    const text = encodeURIComponent(
-      `Hey ${rawRecipient}! ❤️ Here is your special surprise QR card:\n\n🔗 ${cleanUrl}\n\nOpen your surprise website now! ✨`
-    );
-    window.open(`https://api.whatsapp.com/send?text=${text}`, "_blank");
+  // 1-Click Combo Share: QR Card PNG + Surprise Link together
+  const handleWhatsAppShare = async () => {
+    const canvas = document.createElement("canvas");
+    const fullResUri = await renderCardToCanvas(canvas, true);
+    const filename = `QR-Card-${rawRecipient.replace(/[^a-zA-Z0-9]/g, "_")}.png`;
+    const shareText = `Hey ${rawRecipient}! ❤️ Here is your special surprise website & QR Card:\n\n🔗 ${cleanUrl}\n\nScan the QR or tap the link to open your surprise! ✨`;
+
+    try {
+      if (navigator.share && navigator.canShare) {
+        const res = await fetch(fullResUri);
+        const blob = await res.blob();
+        const file = new File([blob], filename, { type: "image/png" });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            title: `${cardTitle}`,
+            text: shareText,
+            files: [file]
+          });
+          return;
+        }
+      }
+    } catch (e) {}
+
+    // Desktop fallback: download PNG + copy image + open WhatsApp with link
+    const a = document.createElement("a");
+    a.download = filename;
+    a.href = fullResUri;
+    a.click();
+
+    try {
+      canvas.toBlob(async (blob) => {
+        if (blob && navigator.clipboard && window.ClipboardItem) {
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]).catch(() => {});
+        }
+      });
+    } catch (e) {}
+
+    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, "_blank");
   };
 
   return (
@@ -669,9 +701,9 @@ export default function QrCardModal({ link, url, onClose }) {
             <button
               type="button"
               onClick={handleWhatsAppShare}
-              className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-98"
+              className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-98"
             >
-              <Share2 className="w-3.5 h-3.5" /> Share on WhatsApp
+              <Share2 className="w-3.5 h-3.5" /> 1-Click Share QR + Link
             </button>
 
             <a
