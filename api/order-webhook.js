@@ -1,5 +1,3 @@
-const webpush = require("web-push");
-
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || "https://jbgygpuoiqgfklqorrns.supabase.co";
 const SUPABASE_KEY =
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -13,12 +11,6 @@ const VAPID_PRIVATE_KEY =
   process.env.VAPID_PRIVATE_KEY ||
   "WOLCKytwQMyJHdSJWbi-MKpNfzXydu9Aiadp8dIu0dU";
 
-webpush.setVapidDetails(
-  "mailto:codewithabby@cutiepage.com",
-  VAPID_PUBLIC_KEY,
-  VAPID_PRIVATE_KEY
-);
-
 module.exports = async function handler(req, res) {
   if (req.method === "GET") {
     return res.status(200).json({ ok: true, service: "CodeWithAbby Order Push Webhook" });
@@ -28,6 +20,13 @@ module.exports = async function handler(req, res) {
   }
 
   try {
+    const wpMod = await import("web-push");
+    const webpush = wpMod.default || wpMod;
+    webpush.setVapidDetails(
+      "mailto:codewithabby@cutiepage.com",
+      VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY
+    );
     const body = req.body || {};
     // Support Supabase Database Webhook payload ({ type: 'INSERT', record: {...} }) or direct order payload
     const record = body.record || body;
