@@ -26,6 +26,7 @@ export default function BirthdayWish({ senderName, receiverName, customData }) {
     birthdayDate: date,
     letter,
     photo,
+    hideDefaultPhoto: !photo && !(customData && customData.photo1),
     stat1Sub,
     stat2Sub,
     ...(customData || {})

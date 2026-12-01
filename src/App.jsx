@@ -76,7 +76,13 @@ function parseCurrentRoute() {
 function getCachedLocalSession() {
   try {
     const raw = localStorage.getItem("cutiepage_admin_auth_session");
-    return raw ? JSON.parse(raw) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed?.user?.app_metadata?.provider === "quick-dev") {
+      localStorage.removeItem("cutiepage_admin_auth_session");
+      return null;
+    }
+    return parsed;
   } catch (e) {
     return null;
   }
@@ -156,16 +162,28 @@ export default function App() {
     );
   }
 
-  // Render Home Template (Interactive Birthday Wish Website by default)
+  // Render Home Template (Original Srishti Interactive Birthday Wish Website by default)
   const homeParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
   const homeReceiver = homeParams?.get("to") || homeParams?.get("name") || homeParams?.get("receiverName") || "";
   const homeSender = homeParams?.get("from") || homeParams?.get("senderName") || "";
+  const hasCustomHomeParams = Boolean(homeReceiver || homeSender);
 
   return (
     <div className="relative">
-      <Suspense fallback={<ChunkLoader />}>
-        <BirthdayWishHome senderName={homeSender} receiverName={homeReceiver} customData={{}} />
-      </Suspense>
+      {hasCustomHomeParams ? (
+        <Suspense fallback={<ChunkLoader />}>
+          <BirthdayWishHome senderName={homeSender} receiverName={homeReceiver} customData={{}} />
+        </Suspense>
+      ) : (
+        <div className="relative w-full min-h-screen bg-[#fff4e3] overflow-hidden">
+          <iframe
+            src="/birthday-wish-template/index.html"
+            title="Happy Birthday Srishti"
+            className="w-full h-screen border-0 block"
+            allow="autoplay; camera; microphone"
+          />
+        </div>
+      )}
 
       {/* Discreet Admin Quick-Access Shortcut Button in top-left */}
       <a

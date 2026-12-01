@@ -301,7 +301,13 @@ export const platformApi = {
     }
     try {
       const raw = localStorage.getItem(STORAGE_KEY_AUTH);
-      return raw ? JSON.parse(raw) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed?.user?.app_metadata?.provider === "quick-dev") {
+        localStorage.removeItem(STORAGE_KEY_AUTH);
+        return null;
+      }
+      return parsed;
     } catch (e) {
       return null;
     }
@@ -313,29 +319,17 @@ export const platformApi = {
     }
 
     if (isConfigured && supabase) {
-      try {
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-        if (!error && data && data.session) return data;
-      } catch (err) {
-        console.warn("Supabase auth error, falling back to local admin session:", err);
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password
+      });
+      if (error || !data || !data.session) {
+        throw new Error(error?.message || "Invalid email or password.");
       }
+      return data;
     }
 
-    // Local / Fallback Admin Session
-    const session = {
-      user: {
-        id: "admin-user",
-        email: email.trim(),
-        role: "admin",
-        app_metadata: { provider: "email" }
-      },
-      access_token: "admin_access_token_" + Date.now(),
-      expires_at: Math.floor(Date.now() / 1000) + 3600 * 24
-    };
-    try {
-      localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(session));
-    } catch (e) {}
-    return { session, user: session.user };
+    throw new Error("Authentication service is not configured.");
   },
 
   async quickDevLogin() {
