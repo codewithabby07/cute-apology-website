@@ -76,8 +76,8 @@ module.exports = async function handler(req, res) {
       })
     );
 
-    // Optional: also forward to ntfy.sh topic if configured via env or query param (?ntfy=my-topic)
-    const ntfyTopic = (req.query && req.query.ntfy) || process.env.NTFY_TOPIC;
+    // Forward to ntfy.sh topic (defaults to 'admin_alets' if configured or via ?ntfy=...)
+    const ntfyTopic = (req.query && req.query.ntfy) || process.env.NTFY_TOPIC || "admin_alets";
     if (ntfyTopic) {
       await fetch(`https://ntfy.sh/${encodeURIComponent(ntfyTopic)}`, {
         method: "POST",
