@@ -500,18 +500,18 @@ export default function AdminDashboard({ session, onLogout }) {
       try {
         if (navigator.serviceWorker?.controller) {
           navigator.serviceWorker.ready.then((reg) => {
-            reg.showNotification(`🔔 New Order! #${ordId}`, {
-              body: `${cName} ordered "${tName}" for ${rName}! Tap to open admin. 🚀`,
+            reg.showNotification(`New Order • #${ordId}`, {
+              body: `${cName} ordered ${tName} for ${rName}`,
               icon: "/icon-192.png",
               badge: "/icon-192.png",
-              vibrate: [300, 150, 300, 150, 300],
+              vibrate: [200, 80, 200],
               requireInteraction: true,
               tag: order.id
             });
           });
         } else {
-          new Notification(`🔔 New Order! #${ordId}`, {
-            body: `${cName} ordered "${tName}" for ${rName}!`,
+          new Notification(`New Order • #${ordId}`, {
+            body: `${cName} ordered ${tName} for ${rName}`,
             icon: "/icon-192.png"
           });
         }

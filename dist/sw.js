@@ -129,7 +129,13 @@ async function checkNewOrders() {
     const cachedResp = await syncCache.match('/last-order-id');
     const lastId = cachedResp ? await cachedResp.text() : null;
 
-    const orders = data.filter((item) => item.custom_data?.is_order === true);
+    const orders = data.filter(
+      (item) =>
+        !item.custom_data?.is_push_subscription &&
+        (item.custom_data?.is_order === true ||
+          item.custom_data?.is_payment_verification === true ||
+          Boolean(item.custom_data?.orderId))
+    );
     if (orders.length === 0) return;
 
     const topOrder = orders[0];

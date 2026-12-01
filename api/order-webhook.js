@@ -46,11 +46,11 @@ module.exports = async function handler(req, res) {
     const templateName = custom.templateName || record.template_id || "Personalized Website";
 
     const notifTitle = custom.is_payment_verification
-      ? `💰 Payment Submitted! #${orderId}`
-      : `🔔 New Order! #${orderId}`;
+      ? `Payment Received • ${custom.amountPaid || "New"}`
+      : `New Order • #${orderId}`;
     const notifBody = custom.is_payment_verification
-      ? `${customerName} paid ${custom.amountPaid || ""} (UTR: ${custom.utrNumber || "N/A"}) for ${receiverName}!`
-      : `${customerName} ordered "${templateName}" for ${receiverName}! Tap to open admin. 🚀`;
+      ? `${customerName} paid ${custom.amountPaid || ""} for ${receiverName} (UTR: ${custom.utrNumber || "Pending"})`
+      : `${customerName} ordered ${templateName} for ${receiverName}`;
 
     const payload = JSON.stringify({
       title: notifTitle,
