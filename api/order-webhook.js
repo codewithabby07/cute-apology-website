@@ -32,18 +32,29 @@ module.exports = async function handler(req, res) {
     const record = body.record || body;
     const custom = record.custom_data || {};
 
-    if (!custom.is_order) {
+    const isOrder = Boolean(
+      !custom.is_push_subscription &&
+      (custom.is_order || custom.is_payment_verification || custom.orderId)
+    );
+    if (!isOrder) {
       return res.status(200).json({ ok: true, skipped: "not_an_order" });
     }
 
-    const orderId = custom.orderId || (record.slug || "").replace("order-", "").toUpperCase() || "NEW";
+    const orderId = custom.orderId || (record.slug || "").replace(/^(order-|pay-)/, "").toUpperCase() || "NEW";
     const customerName = record.sender_name || custom.customerName || "A customer";
     const receiverName = record.receiver_name || custom.receiverName || "someone special";
     const templateName = custom.templateName || record.template_id || "Personalized Website";
 
+    const notifTitle = custom.is_payment_verification
+      ? `💰 Payment Submitted! #${orderId}`
+      : `🔔 New Order! #${orderId}`;
+    const notifBody = custom.is_payment_verification
+      ? `${customerName} paid ${custom.amountPaid || ""} (UTR: ${custom.utrNumber || "N/A"}) for ${receiverName}!`
+      : `${customerName} ordered "${templateName}" for ${receiverName}! Tap to open admin. 🚀`;
+
     const payload = JSON.stringify({
-      title: `🔔 New Order! #${orderId}`,
-      body: `${customerName} ordered "${templateName}" for ${receiverName}! Tap to open admin. 🚀`,
+      title: notifTitle,
+      body: notifBody,
       url: "/admin",
       tag: `order-${orderId}`
     });
@@ -82,11 +93,11 @@ module.exports = async function handler(req, res) {
       await fetch(`https://ntfy.sh/${encodeURIComponent(ntfyTopic)}`, {
         method: "POST",
         headers: {
-          Title: `New Order! #${orderId}`,
+          Title: notifTitle.replace(/[^\x20-\x7E]/g, "").trim() || `New Order #${orderId}`,
           Priority: "high",
           Tags: "bell,sparkles"
         },
-        body: `${customerName} ordered "${templateName}" for ${receiverName}!`
+        body: notifBody
       }).catch(() => {});
     }
 

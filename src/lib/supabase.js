@@ -159,7 +159,11 @@ const LIGHT_SELECT = [
   "first_opened_at:custom_data->first_opened_at",
   "last_opened_at:custom_data->last_opened_at",
   "unlockAt:custom_data->unlockAt",
-  "birthdayDate:custom_data->birthdayDate"
+  "birthdayDate:custom_data->birthdayDate",
+  "is_payment_verification:custom_data->is_payment_verification",
+  "amountPaid:custom_data->amountPaid",
+  "utrNumber:custom_data->utrNumber",
+  "customerPhone:custom_data->customerPhone"
 ].join(",");
 
 function normalizeLightRow(row) {
@@ -184,7 +188,11 @@ function normalizeLightRow(row) {
     "first_opened_at",
     "last_opened_at",
     "unlockAt",
-    "birthdayDate"
+    "birthdayDate",
+    "is_payment_verification",
+    "amountPaid",
+    "utrNumber",
+    "customerPhone"
   ];
   for (const k of keys) {
     if (row[k] !== undefined && row[k] !== null) {
@@ -282,7 +290,14 @@ export const platformApi = {
           { event: "INSERT", schema: "public", table: "personalized_links" },
           (payload) => {
             invalidatePlatformCache();
-            if (payload && payload.new && payload.new.custom_data?.is_order) {
+            if (
+              payload &&
+              payload.new &&
+              !payload.new.custom_data?.is_push_subscription &&
+              (payload.new.custom_data?.is_order ||
+                payload.new.custom_data?.is_payment_verification ||
+                payload.new.custom_data?.orderId)
+            ) {
               onNewOrder(payload.new);
             }
           }
@@ -436,14 +451,14 @@ export const platformApi = {
   getCachedLinksSync() {
     const all = recordsCache || getLightCache();
     return (all || [])
-      .filter(l => !l.custom_data?.is_order && !l.custom_data?.is_push_subscription)
+      .filter(l => !l.custom_data?.is_order && !l.custom_data?.is_payment_verification && !l.custom_data?.is_push_subscription && !l.slug?.startsWith("pay-ord-"))
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   },
 
   getCachedOrdersSync() {
     const all = recordsCache || getLightCache();
     return (all || [])
-      .filter(l => Boolean(l.custom_data?.is_order) && !l.custom_data?.is_push_subscription)
+      .filter(l => (Boolean(l.custom_data?.is_order) || Boolean(l.custom_data?.is_payment_verification) || l.slug?.startsWith("order-") || l.slug?.startsWith("pay-ord-")) && !l.custom_data?.is_push_subscription)
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   },
 
@@ -508,7 +523,7 @@ export const platformApi = {
   async listAllLinks(force = false) {
     const all = await fetchAllRecordsCached(force);
     return all
-      .filter(l => !l.custom_data?.is_order && !l.custom_data?.is_push_subscription)
+      .filter(l => !l.custom_data?.is_order && !l.custom_data?.is_payment_verification && !l.custom_data?.is_push_subscription && !l.slug?.startsWith("pay-ord-"))
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   },
 
@@ -516,7 +531,7 @@ export const platformApi = {
   async listAllOrders(force = false) {
     const all = await fetchAllRecordsCached(force);
     return all
-      .filter(l => Boolean(l.custom_data?.is_order) && !l.custom_data?.is_push_subscription)
+      .filter(l => (Boolean(l.custom_data?.is_order) || Boolean(l.custom_data?.is_payment_verification) || l.slug?.startsWith("order-") || l.slug?.startsWith("pay-ord-")) && !l.custom_data?.is_push_subscription)
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   },
 
