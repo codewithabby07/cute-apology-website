@@ -3,7 +3,7 @@ import { platformApi } from "./lib/supabase.js";
 import { Lock } from "lucide-react";
 
 // Lazy-load heavy components so the initial JS parse is minimal
-const CuteApologyApp = lazy(() => import("./CuteApology.jsx"));
+const BirthdayWishHome = lazy(() => import("./components/BirthdayWish.jsx"));
 const PersonalizedView = lazy(() => import("./components/PersonalizedView.jsx"));
 const AdminLogin = lazy(() => import("./components/Admin/AdminLogin.jsx"));
 const AdminDashboard = lazy(() => import("./components/Admin/AdminDashboard.jsx"));
@@ -156,11 +156,15 @@ export default function App() {
     );
   }
 
-  // Render Home Template (Original Cute Apology Website)
+  // Render Home Template (Interactive Birthday Wish Website by default)
+  const homeParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+  const homeReceiver = homeParams?.get("to") || homeParams?.get("name") || homeParams?.get("receiverName") || "";
+  const homeSender = homeParams?.get("from") || homeParams?.get("senderName") || "";
+
   return (
     <div className="relative">
       <Suspense fallback={<ChunkLoader />}>
-        <CuteApologyApp />
+        <BirthdayWishHome senderName={homeSender} receiverName={homeReceiver} customData={{}} />
       </Suspense>
 
       {/* Discreet Admin Quick-Access Shortcut Button in top-left */}
