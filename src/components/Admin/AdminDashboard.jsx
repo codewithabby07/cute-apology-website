@@ -112,6 +112,7 @@ function ImageUploadField({ label, value, onChange, required }) {
       alert("Could not process image. Please try another file.");
     } finally {
       setIsProcessing(false);
+      if (e.target) e.target.value = "";
     }
   };
 
@@ -124,7 +125,10 @@ function ImageUploadField({ label, value, onChange, required }) {
         {value && (
           <button
             type="button"
-            onClick={() => onChange("")}
+            onClick={() => {
+              if (fileInputRef.current) fileInputRef.current.value = "";
+              onChange("");
+            }}
             className="text-[11px] text-red-600 hover:text-red-700 flex items-center gap-1 font-medium cursor-pointer"
           >
             <X className="w-3 h-3" /> Remove Photo
@@ -965,6 +969,13 @@ export default function AdminDashboard({ session, onLogout }) {
 
       setCreatedLinkResult(result);
       setCustomSlug("");
+      // Reset form fields (including uploaded photos) so next template doesn't inherit this photo
+      const freshTpl = getTemplate(selectedTemplate);
+      if (freshTpl && freshTpl.defaultData) {
+        setDynamicFormData({ ...freshTpl.defaultData });
+      } else {
+        setDynamicFormData({ senderName: "", receiverName: "" });
+      }
       await refreshLinks();
     } catch (err) {
       console.error("Failed to generate link:", err);
@@ -2461,7 +2472,12 @@ export default function AdminDashboard({ session, onLogout }) {
 
                 <button
                   onClick={() => {
-                    setSelectedTemplate(currentViewTemplate);
+                    const targetTpl = currentViewTemplate === "all" ? "birthday-wish" : currentViewTemplate;
+                    const tplObj = getTemplate(targetTpl);
+                    setSelectedTemplate(targetTpl);
+                    setDynamicFormData(tplObj?.defaultData ? { ...tplObj.defaultData } : { senderName: "", receiverName: "" });
+                    setCustomSlug("");
+                    setCreatedLinkResult(null);
                     setActiveTab("create");
                   }}
                   style={orangeGlowBtnStyle}
@@ -3009,6 +3025,9 @@ export default function AdminDashboard({ session, onLogout }) {
                       <button
                         onClick={() => {
                           setSelectedTemplate(tpl.id);
+                          setDynamicFormData(tpl.defaultData ? { ...tpl.defaultData } : { senderName: "", receiverName: "" });
+                          setCustomSlug("");
+                          setCreatedLinkResult(null);
                           setActiveTab("create");
                         }}
                         className="px-3 py-1.5 rounded-xl bg-[#d84b5a] hover:bg-[#c33d4b] text-white text-xs font-semibold transition"
@@ -3094,7 +3113,7 @@ export default function AdminDashboard({ session, onLogout }) {
             </h3>
             <p className="text-xs text-gray-500 mb-4 font-mono">/p/{editingLink.slug}</p>
 
-            <form onSubmit={handleSaveEdit} className="space-y-3.5">
+            <form key={editingLink.id} onSubmit={handleSaveEdit} className="space-y-3.5">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
                   Recipient Name
