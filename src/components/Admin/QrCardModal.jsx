@@ -15,11 +15,39 @@ export default function QrCardModal({ link, url, onClose }) {
   const cleanUrl = url || (typeof window !== "undefined" ? window.location.href : "https://blissful-fermi-sigma.vercel.app");
   const displayDomain = cleanUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
-  const [cardTitle, setCardTitle] = useState(`Happy Birthday ${rawRecipient}`);
-  const [cardSubtitle, setCardSubtitle] = useState("OPEN YOUR SPECIAL BIRTHDAY SURPRISE 🎂");
+  const tplCheck = `${link?.template_id || ""} ${link?.custom_data?.templateId || ""} ${link?.custom_data?.templateName || ""}`.toLowerCase();
+  const initialMode = /(sorry|apology|forgive|bear|rose-apology)/.test(tplCheck) ? "sorry" : "birthday";
+  const [cardMode, setCardMode] = useState(initialMode);
+
+  const getDefaultsForMode = (mode) => {
+    if (mode === "sorry") {
+      return {
+        title: `I'm Really Sorry ${rawRecipient}`,
+        subtitle: "OPEN THIS LITTLE APOLOGY FROM MY HEART 🥺",
+        note: `sincerely yours · made for ${rawRecipient} 💗`
+      };
+    }
+    return {
+      title: `Happy Birthday ${rawRecipient}`,
+      subtitle: "OPEN YOUR SPECIAL BIRTHDAY SURPRISE 🎂",
+      note: `with all my love · for ${rawRecipient} 🍵`
+    };
+  };
+
+  const initialDefaults = getDefaultsForMode(initialMode);
+  const [cardTitle, setCardTitle] = useState(initialDefaults.title);
+  const [cardSubtitle, setCardSubtitle] = useState(initialDefaults.subtitle);
   const [badgeText, setBadgeText] = useState(rawRecipient.split(" ")[0] || "Myyu");
-  const [bottomNote, setBottomNote] = useState(`with all my love · for ${rawRecipient} 🍵`);
+  const [bottomNote, setBottomNote] = useState(initialDefaults.note);
   const [qrColor, setQrColor] = useState("#9E1030"); // Exact reference berry crimson
+
+  const handleSwitchCardMode = (mode) => {
+    setCardMode(mode);
+    const defs = getDefaultsForMode(mode);
+    setCardTitle(defs.title);
+    setCardSubtitle(defs.subtitle);
+    setBottomNote(defs.note);
+  };
 
   // Color options
   const colorOptions = [
@@ -327,7 +355,7 @@ export default function QrCardModal({ link, url, onClose }) {
 
         ctx.font = `bold ${28 * scale}px sans-serif`;
         ctx.fillStyle = "#0F172A";
-        ctx.fillText(`For ${rawRecipient} 🎉`, W / 2, 780 * scale);
+        ctx.fillText(`For ${rawRecipient} ${cardMode === "sorry" ? "🥺" : "🎉"}`, W / 2, 780 * scale);
 
         ctx.font = `${18 * scale}px sans-serif`;
         ctx.fillStyle = "#64748B";
@@ -450,12 +478,38 @@ export default function QrCardModal({ link, url, onClose }) {
           </button>
         </div>
 
+        {/* Occasion Mode Toggle: Birthday vs Sorry */}
+        <div className="grid grid-cols-2 gap-1.5 mb-2.5 p-1 rounded-xl bg-gray-100">
+          <button
+            type="button"
+            onClick={() => handleSwitchCardMode("birthday")}
+            className={`py-1.5 px-3 rounded-lg text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              cardMode === "birthday"
+                ? "bg-white text-[#9E1030] shadow-xs"
+                : "text-gray-600 hover:text-gray-900"
+            }`}
+          >
+            🎂 Birthday QR
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSwitchCardMode("sorry")}
+            className={`py-1.5 px-3 rounded-lg text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              cardMode === "sorry"
+                ? "bg-white text-[#9E1030] shadow-xs"
+                : "text-gray-600 hover:text-gray-900"
+            }`}
+          >
+            🥺 Sorry / Apology QR
+          </button>
+        </div>
+
         {/* Style Selection Tabs */}
         <div className="grid grid-cols-4 gap-1.5 mb-3">
           {[
             { id: "heart_reference", label: "Heart Surprise 💖", icon: Heart },
             { id: "cinema", label: "Cinema VIP 🎬", icon: Film },
-            { id: "gift", label: "Birthday Tag 🎂", icon: Gift },
+            { id: "gift", label: cardMode === "sorry" ? "Sorry Card 🥺" : "Birthday Tag 🎂", icon: Gift },
             { id: "minimal", label: "Minimal ✨", icon: Sparkles }
           ].map((st) => (
             <button

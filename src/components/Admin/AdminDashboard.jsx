@@ -43,6 +43,7 @@ import {
   Volume2,
   VolumeX,
   Mic,
+  ArrowLeft,
   Music,
   ChevronUp,
   Play,
@@ -266,9 +267,39 @@ function AudioUploadField({ label, value, onChange, required = false }) {
 }
 
 export default function AdminDashboard({ session, onLogout }) {
-  const [links, setLinks] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [links, setLinks] = useState(() => platformApi.getCachedLinksSync());
+  const [loading, setLoading] = useState(() => platformApi.getCachedLinksSync().length === 0);
   const [activeTab, setActiveTab] = useState("links"); // "links" | "create" | "templates"
+
+  // In-App Template Viewer (prevents hardware Back button from exiting the PWA)
+  const [inAppPreview, setInAppPreview] = useState(null); // { url, title } | null
+
+  const openInAppPreview = (url, title = "Template Preview") => {
+    if (!url) return;
+    setInAppPreview({ url, title });
+    if (typeof window !== "undefined") {
+      try {
+        window.history.pushState({ abbyPreview: true }, "");
+      } catch (e) {}
+    }
+  };
+
+  const closeInAppPreview = () => {
+    setInAppPreview(null);
+    if (typeof window !== "undefined" && window.history.state && window.history.state.abbyPreview) {
+      try {
+        window.history.back();
+      } catch (e) {}
+    }
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setInAppPreview((prev) => (prev ? null : prev));
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   // Templates
   const templates = useMemo(() => getAllTemplates(), []);
@@ -337,8 +368,8 @@ export default function AdminDashboard({ session, onLogout }) {
   const [deleting, setDeleting] = useState(false);
 
   // Client Orders State
-  const [orders, setOrders] = useState([]);
-  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [orders, setOrders] = useState(() => platformApi.getCachedOrdersSync());
+  const [ordersLoading, setOrdersLoading] = useState(() => platformApi.getCachedOrdersSync().length === 0);
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [orderSearchQuery, setOrderSearchQuery] = useState("");
   const [selectedPhotoModal, setSelectedPhotoModal] = useState(null);
@@ -371,13 +402,20 @@ export default function AdminDashboard({ session, onLogout }) {
     });
   };
 
-  const toggleOrderExpand = (id) => {
+  const toggleOrderExpand = async (id) => {
+    const willExpand = !expandedOrderIds.has(id);
     setExpandedOrderIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+    if (willExpand) {
+      const full = await platformApi.getRecordById(id);
+      if (full) {
+        setOrders((prev) => prev.map((o) => (o.id === id ? full : o)));
+      }
+    }
   };
 
   const toggleLetterExpand = (id) => {
@@ -500,6 +538,37 @@ export default function AdminDashboard({ session, onLogout }) {
     }
   };
 
+  const VAPID_PUBLIC_KEY = "BHbSms9SfpZlRs6UI7xPNkkmhcczFmQHZqX-iwp8vzv1VAiR67G1HK8lE25Lwvm3Inwg2nAvTd5N4ONipDzipM4";
+
+  const urlBase64ToUint8Array = (base64String) => {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  };
+
+  const subscribeToWebPush = async (reg) => {
+    try {
+      if (!reg || !reg.pushManager) return;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+        });
+      }
+      if (sub) {
+        await platformApi.savePushSubscription(sub.toJSON());
+      }
+    } catch (e) {
+      console.log("Web Push subscribe notice:", e);
+    }
+  };
+
   // Request browser notification permission
   const requestNotificationPermission = async () => {
     if (typeof window === "undefined" || !("Notification" in window)) {
@@ -513,6 +582,7 @@ export default function AdminDashboard({ session, onLogout }) {
         playOrderChime();
         if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
           navigator.serviceWorker.ready.then(async (reg) => {
+            await subscribeToWebPush(reg);
             reg.showNotification("🔔 Order Notifications Active!", {
               body: "CodeWithAbby Admin will now alert you instantly whenever a client places a new order — even when the app is closed!",
               icon: "/icon-192.png",
@@ -605,7 +675,7 @@ export default function AdminDashboard({ session, onLogout }) {
   // Load links and client orders from Supabase
   const refreshLinks = async () => {
     try {
-      setLoading(true);
+      if (links.length === 0) setLoading(true);
       const data = await platformApi.listAllLinks();
       setLinks(data || []);
       setLoading(false);
@@ -617,7 +687,7 @@ export default function AdminDashboard({ session, onLogout }) {
 
   const refreshOrders = async (silent = false) => {
     try {
-      if (!silent) setOrdersLoading(true);
+      if (!silent && orders.length === 0) setOrdersLoading(true);
       const data = await platformApi.listAllOrders();
       const currentList = data || [];
 
@@ -683,6 +753,9 @@ export default function AdminDashboard({ session, onLogout }) {
           });
           reg.active.postMessage({ type: "START_POLLING" });
         }
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          subscribeToWebPush(reg);
+        }
       }).catch(() => {});
 
       // Register periodic background sync if supported (Chrome 80+)
@@ -707,9 +780,14 @@ export default function AdminDashboard({ session, onLogout }) {
     };
   }, [soundEnabled]);
 
-  const handleGenerateFromOrder = (order) => {
-    const custom = order.custom_data || {};
-    const tplId = order.template_id || custom.templateId || "birthday-wish";
+  const handleGenerateFromOrder = async (order) => {
+    let fullOrder = order;
+    if (!order.custom_data?.customization && !order.custom_data?.photos && order.id) {
+      const fetched = await platformApi.getRecordById(order.id);
+      if (fetched) fullOrder = fetched;
+    }
+    const custom = fullOrder.custom_data || {};
+    const tplId = fullOrder.template_id || custom.templateId || "birthday-wish";
     const customization = custom.customization || {};
     const photos = custom.photos || [];
 
@@ -723,14 +801,14 @@ export default function AdminDashboard({ session, onLogout }) {
     setDynamicFormData({
       ...customization,
       ...mappedPhotos,
-      receiverName: order.receiver_name || customization.receiverName || "",
-      senderName: order.sender_name || customization.senderName || "",
+      receiverName: fullOrder.receiver_name || customization.receiverName || "",
+      senderName: fullOrder.sender_name || customization.senderName || "",
       photo: (photos.length > 0 && photos[0].dataUrl) ? photos[0].dataUrl : (customization.photo || ""),
       photo2: (photos.length > 1 && photos[1].dataUrl) ? photos[1].dataUrl : (customization.photo2 || ""),
       photo3: (photos.length > 2 && photos[2].dataUrl) ? photos[2].dataUrl : (customization.photo3 || "")
     });
 
-    const cleanRec = (order.receiver_name || "surprise").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const cleanRec = (fullOrder.receiver_name || "surprise").toLowerCase().replace(/[^a-z0-9]/g, "");
     setCustomSlug(`${cleanRec}-${Date.now().toString().slice(-4)}`);
 
     setActiveTab("create");
@@ -897,13 +975,24 @@ export default function AdminDashboard({ session, onLogout }) {
   };
 
   // Handle Edit Link
-  const handleOpenEdit = (link) => {
+  const handleOpenEdit = async (link) => {
     setEditingLink(link);
     setEditFormData({
       sender_name: link.sender_name || "",
       receiver_name: link.receiver_name || "",
       ...(link.custom_data || {})
     });
+    if (link.id) {
+      const full = await platformApi.getRecordById(link.id);
+      if (full) {
+        setEditingLink(full);
+        setEditFormData({
+          sender_name: full.sender_name || "",
+          receiver_name: full.receiver_name || "",
+          ...(full.custom_data || {})
+        });
+      }
+    }
   };
 
   const handleSaveEdit = async (e) => {
@@ -928,15 +1017,18 @@ export default function AdminDashboard({ session, onLogout }) {
     }
   };
 
-  // Handle Toggle Active Status
+  // Handle Toggle Active / Pause Status (optimistic UI)
   const handleToggleActive = async (link) => {
+    const nextActive = !link.is_active;
+    setLinks((prev) => prev.map((l) => (l.id === link.id ? { ...l, is_active: nextActive } : l)));
     try {
       await platformApi.updateLink(link.id, {
-        is_active: !link.is_active
+        is_active: nextActive
       });
       await refreshLinks();
     } catch (err) {
       console.error("Error toggling link status:", err);
+      setLinks((prev) => prev.map((l) => (l.id === link.id ? { ...l, is_active: !nextActive } : l)));
     }
   };
 
@@ -1690,18 +1782,17 @@ export default function AdminDashboard({ session, onLogout }) {
 
                         <div className="flex items-center gap-2 flex-wrap">
                           {liveUrl && (
-                            <a
-                              href={liveUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className={`px-3 py-1 rounded-full font-semibold flex items-center gap-1 transition text-[11px] active:scale-95 ${
+                            <button
+                              type="button"
+                              onClick={() => openInAppPreview(liveUrl, `${receiverName} — ${tpl.name}`)}
+                              className={`px-3 py-1 rounded-full font-semibold flex items-center gap-1 transition text-[11px] active:scale-95 cursor-pointer ${
                                 darkMode
                                   ? "bg-[#78B8FF]/20 text-[#3987F5] hover:bg-[#78B8FF]/30 border border-[#78B8FF]/35"
                                   : "bg-pink-50 text-[#d84b5a] hover:bg-pink-100"
                               }`}
                             >
-                              <ExternalLink className="w-3 h-3" /> /p/{generatedSlug}
-                            </a>
+                              <Eye className="w-3 h-3" /> /p/{generatedSlug}
+                            </button>
                           )}
 
                           {custom.customerPhone && liveUrl && (
@@ -1933,19 +2024,18 @@ export default function AdminDashboard({ session, onLogout }) {
                               </a>
                             )}
 
-                            <a
-                              href={liveUrl}
-                              target="_blank"
-                              rel="noreferrer"
+                            <button
+                              type="button"
+                              onClick={() => openInAppPreview(liveUrl, `${receiverName} — ${tpl.name}`)}
                               style={{
                                 backgroundColor: darkMode ? "#ffffff" : "#ffffff",
                                 borderColor: darkMode ? "rgba(255,255,255,0.85)" : "#a7f3d0",
                                 color: darkMode ? "#17243A" : "#065f46"
                               }}
-                              className="px-3 py-1.5 rounded-full border font-semibold flex items-center gap-1 transition text-xs active:scale-95"
+                              className="px-3 py-1.5 rounded-full border font-semibold flex items-center gap-1 transition text-xs cursor-pointer active:scale-95"
                             >
                               <Eye className="w-3.5 h-3.5" /> Preview
-                            </a>
+                            </button>
 
                             <button
                               type="button"
@@ -2365,8 +2455,8 @@ export default function AdminDashboard({ session, onLogout }) {
                   className="text-xs border rounded-full px-3 py-1.5 focus:outline-none cursor-pointer"
                 >
                   <option value="all" className="text-gray-900">All</option>
-                  <option value="active" className="text-gray-900">Active</option>
-                  <option value="inactive" className="text-gray-900">Inactive</option>
+                  <option value="active" className="text-gray-900">Live</option>
+                  <option value="inactive" className="text-gray-900">Paused</option>
                 </select>
 
                 <button
@@ -2478,28 +2568,43 @@ export default function AdminDashboard({ session, onLogout }) {
                           <td className="py-3 px-4 text-center">
                             <button
                               onClick={() => handleToggleActive(link)}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold transition ${
+                              title={link.is_active ? "Click to Pause this template" : "Click to Resume this template"}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold transition cursor-pointer ${
                                 link.is_active
                                   ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                                  : "bg-gray-100 text-gray-500 hover:bg-gray-200"
+                                  : "bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200"
                               }`}
                             >
                               <span
                                 className={`w-1.5 h-1.5 rounded-full ${
-                                  link.is_active ? "bg-emerald-500" : "bg-gray-400"
+                                  link.is_active ? "bg-emerald-500" : "bg-amber-500"
                                 }`}
                               />
-                              {link.is_active ? "Active" : "Inactive"}
+                              {link.is_active ? "Live" : "Paused"}
                             </button>
                           </td>
 
                           {/* Actions */}
                           <td className="py-3 px-4 text-right">
                             <div className="flex items-center justify-end gap-1">
+                              {/* Pause / Resume Button */}
+                              <button
+                                type="button"
+                                onClick={() => handleToggleActive(link)}
+                                className={`p-1.5 rounded-lg transition cursor-pointer ${
+                                  link.is_active
+                                    ? "text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+                                    : "text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                                }`}
+                                title={link.is_active ? "Pause Template" : "Resume Template"}
+                              >
+                                {link.is_active ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                              </button>
+
                               {/* QR Code Button */}
                               <button
                                 onClick={() => setQrModalLink(link)}
-                                className="p-1.5 text-gray-500 hover:text-[#d84b5a] hover:bg-red-50 rounded-lg transition"
+                                className="p-1.5 text-gray-500 hover:text-[#d84b5a] hover:bg-red-50 rounded-lg transition cursor-pointer"
                                 title="Download Printable QR Card"
                               >
                                 <QrCode className="w-4 h-4" />
@@ -2508,21 +2613,20 @@ export default function AdminDashboard({ session, onLogout }) {
                               {/* WhatsApp Share Button */}
                               <button
                                 onClick={() => handleWhatsAppShare(link)}
-                                className="p-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition"
+                                className="p-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition cursor-pointer"
                                 title="Share on WhatsApp"
                               >
                                 <Share2 className="w-4 h-4" />
                               </button>
 
-                              <a
-                                href={getShareableUrl(link)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition"
-                                title="Open Link"
+                              <button
+                                type="button"
+                                onClick={() => openInAppPreview(getShareableUrl(link), `${link.receiver_name || link.slug}`)}
+                                className="p-1.5 text-gray-500 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition cursor-pointer"
+                                title="Open Template (Back returns to Admin)"
                               >
-                                <ExternalLink className="w-4 h-4" />
-                              </a>
+                                <Eye className="w-4 h-4" />
+                              </button>
                               <button
                                 onClick={() => handleOpenEdit(link)}
                                 className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition"
@@ -2806,14 +2910,13 @@ export default function AdminDashboard({ session, onLogout }) {
                         </>
                       )}
                     </button>
-                    <a
-                      href={getShareableUrl(createdLinkResult)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3 py-1.5 rounded-lg border border-gray-300 text-gray-700 text-xs font-semibold hover:bg-gray-50 flex items-center gap-1.5 transition"
+                    <button
+                      type="button"
+                      onClick={() => openInAppPreview(getShareableUrl(createdLinkResult), createdLinkResult.receiver_name || "Preview")}
+                      className="px-3 py-1.5 rounded-lg border border-gray-300 text-gray-700 text-xs font-semibold hover:bg-gray-50 flex items-center gap-1.5 transition cursor-pointer"
                     >
-                      <ExternalLink className="w-3.5 h-3.5" /> Test Open
-                    </a>
+                      <Eye className="w-3.5 h-3.5" /> Test Open
+                    </button>
                   </div>
                 </div>
 
@@ -2892,14 +2995,13 @@ export default function AdminDashboard({ session, onLogout }) {
 
                     <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
                       {tpl.liveUrl ? (
-                        <a
-                          href={tpl.liveUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-xs font-semibold text-[#d84b5a] hover:underline flex items-center gap-1"
+                        <button
+                          type="button"
+                          onClick={() => openInAppPreview(tpl.liveUrl, tpl.name)}
+                          className="text-xs font-semibold text-[#d84b5a] hover:underline flex items-center gap-1 cursor-pointer"
                         >
-                          <ExternalLink className="w-3.5 h-3.5" /> Open Website
-                        </a>
+                          <Eye className="w-3.5 h-3.5" /> Open Website
+                        </button>
                       ) : (
                         <span className="text-[11px] text-gray-400">Internal React</span>
                       )}
@@ -2934,6 +3036,41 @@ export default function AdminDashboard({ session, onLogout }) {
           </a>
         </footer>
       </main>
+
+      {/* ============================================================================== */}
+      {/* IN-APP TEMPLATE VIEWER (BACK BUTTON RETURNS CLEANLY TO ADMIN)                  */}
+      {/* ============================================================================== */}
+      {inAppPreview && (
+        <div className="fixed inset-0 z-[100] bg-white flex flex-col">
+          <div className="h-12 px-3 sm:px-4 bg-white/95 backdrop-blur-md border-b border-gray-200 flex items-center justify-between gap-2 shrink-0 shadow-2xs">
+            <button
+              type="button"
+              onClick={closeInAppPreview}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold transition cursor-pointer active:scale-95"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Back to Admin
+            </button>
+            <span className="text-xs font-semibold text-gray-700 truncate max-w-[45%]">
+              {inAppPreview.title}
+            </span>
+            <a
+              href={inAppPreview.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-gray-200 hover:bg-gray-50 text-gray-600 text-[11px] font-semibold transition"
+              title="Open in External Browser"
+            >
+              <ExternalLink className="w-3 h-3" /> Browser
+            </a>
+          </div>
+          <iframe
+            src={inAppPreview.url}
+            title={inAppPreview.title}
+            className="w-full flex-1 border-0 bg-white"
+            allow="autoplay; fullscreen"
+          />
+        </div>
+      )}
 
       {/* ============================================================================== */}
       {/* QR PRINTABLE CARD MODAL                                                        */}

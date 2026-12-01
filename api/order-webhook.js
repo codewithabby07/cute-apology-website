@@ -1,0 +1,99 @@
+const webpush = require("web-push");
+
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL || "https://jbgygpuoiqgfklqorrns.supabase.co";
+const SUPABASE_KEY =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.VITE_SUPABASE_ANON_KEY ||
+  "sb_publishable_q60_37j73282zA631s681g_J8s0qV5T";
+
+const VAPID_PUBLIC_KEY =
+  process.env.VAPID_PUBLIC_KEY ||
+  "BHbSms9SfpZlRs6UI7xPNkkmhcczFmQHZqX-iwp8vzv1VAiR67G1HK8lE25Lwvm3Inwg2nAvTd5N4ONipDzipM4";
+const VAPID_PRIVATE_KEY =
+  process.env.VAPID_PRIVATE_KEY ||
+  "WOLCKytwQMyJHdSJWbi-MKpNfzXydu9Aiadp8dIu0dU";
+
+webpush.setVapidDetails(
+  "mailto:codewithabby@cutiepage.com",
+  VAPID_PUBLIC_KEY,
+  VAPID_PRIVATE_KEY
+);
+
+module.exports = async function handler(req, res) {
+  if (req.method === "GET") {
+    return res.status(200).json({ ok: true, service: "CodeWithAbby Order Push Webhook" });
+  }
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  try {
+    const body = req.body || {};
+    // Support Supabase Database Webhook payload ({ type: 'INSERT', record: {...} }) or direct order payload
+    const record = body.record || body;
+    const custom = record.custom_data || {};
+
+    if (!custom.is_order) {
+      return res.status(200).json({ ok: true, skipped: "not_an_order" });
+    }
+
+    const orderId = custom.orderId || (record.slug || "").replace("order-", "").toUpperCase() || "NEW";
+    const customerName = record.sender_name || custom.customerName || "A customer";
+    const receiverName = record.receiver_name || custom.receiverName || "someone special";
+    const templateName = custom.templateName || record.template_id || "Personalized Website";
+
+    const payload = JSON.stringify({
+      title: `🔔 New Order! #${orderId}`,
+      body: `${customerName} ordered "${templateName}" for ${receiverName}! Tap to open admin. 🚀`,
+      url: "/admin",
+      tag: `order-${orderId}`
+    });
+
+    // Fetch all registered admin push subscriptions from Supabase
+    const subResp = await fetch(
+      `${SUPABASE_URL}/rest/v1/personalized_links?select=id,custom_data&custom_data->>is_push_subscription=eq.true`,
+      {
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`
+        }
+      }
+    );
+
+    const subRows = subResp.ok ? await subResp.json() : [];
+    let sent = 0;
+    let failed = 0;
+
+    await Promise.all(
+      subRows.map(async (row) => {
+        const sub = row.custom_data?.subscription;
+        if (!sub || !sub.endpoint) return;
+        try {
+          await webpush.sendNotification(sub, payload);
+          sent++;
+        } catch (err) {
+          failed++;
+        }
+      })
+    );
+
+    // Optional: also forward to ntfy.sh topic if configured via env or query param (?ntfy=my-topic)
+    const ntfyTopic = (req.query && req.query.ntfy) || process.env.NTFY_TOPIC;
+    if (ntfyTopic) {
+      await fetch(`https://ntfy.sh/${encodeURIComponent(ntfyTopic)}`, {
+        method: "POST",
+        headers: {
+          Title: `New Order! #${orderId}`,
+          Priority: "high",
+          Tags: "bell,sparkles"
+        },
+        body: `${customerName} ordered "${templateName}" for ${receiverName}!`
+      }).catch(() => {});
+    }
+
+    return res.status(200).json({ ok: true, sent, failed, totalSubs: subRows.length });
+  } catch (err) {
+    console.error("Push webhook error:", err);
+    return res.status(500).json({ error: err.message || "Internal error" });
+  }
+};

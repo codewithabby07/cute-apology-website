@@ -6,6 +6,7 @@ export default function PersonalizedView({ slug }) {
   const [loading, setLoading] = useState(true);
   const [linkData, setLinkData] = useState(null);
   const [notFound, setNotFound] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -16,13 +17,22 @@ export default function PersonalizedView({ slug }) {
         const link = await platformApi.getLinkBySlug(slug);
         if (!isMounted) return;
 
-        if (!link || !link.is_active) {
+        if (!link) {
+          setIsPaused(false);
+          setNotFound(true);
+          setLoading(false);
+          return;
+        }
+
+        if (!link.is_active) {
+          setIsPaused(true);
           setNotFound(true);
           setLoading(false);
           return;
         }
 
         setLinkData(link);
+        setIsPaused(false);
         setNotFound(false);
         setLoading(false);
 
@@ -69,13 +79,15 @@ export default function PersonalizedView({ slug }) {
       <div className="min-h-screen flex items-center justify-center bg-[#FBF5F4] p-4 font-['Montserrat']">
         <div className="max-w-md w-full bg-white rounded-3xl p-8 text-center shadow-lg border border-[#f1dede]">
           <div className="w-20 h-20 mx-auto mb-5 rounded-full bg-[#fae8e8] flex items-center justify-center text-3xl">
-            💌
+            {isPaused ? "⏸️" : "💌"}
           </div>
           <h2 className="text-2xl font-bold text-gray-800 font-['Playfair_Display'] mb-3">
-            Surprise Link Unavailable
+            {isPaused ? "Template Paused" : "Surprise Link Unavailable"}
           </h2>
           <p className="text-gray-600 text-sm leading-relaxed mb-6">
-            This personalized surprise page is either inactive, has expired, or the link address is incorrect.
+            {isPaused
+              ? "This personalized surprise page has been temporarily paused by the creator. Please check back later!"
+              : "This personalized surprise page is either inactive, has expired, or the link address is incorrect."}
           </p>
           <a
             href="/"

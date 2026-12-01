@@ -130,6 +130,85 @@ let recordsCache = null;
 let lastFetchTime = 0;
 let inFlightFetch = null;
 const CACHE_TTL_MS = 6000; // 6 seconds memory cache
+const LIGHT_CACHE_KEY = "cute_apology_light_cache_v1";
+
+// Lightweight select skips multi-megabyte base64 photo blobs inside custom_data
+const LIGHT_SELECT = [
+  "id",
+  "slug",
+  "template_id",
+  "sender_name",
+  "receiver_name",
+  "is_active",
+  "views_count",
+  "created_at",
+  "is_order:custom_data->is_order",
+  "is_push_subscription:custom_data->is_push_subscription",
+  "status:custom_data->status",
+  "orderId:custom_data->orderId",
+  "customerName:custom_data->customerName",
+  "customerWhatsapp:custom_data->customerWhatsapp",
+  "generatedSlug:custom_data->generatedSlug",
+  "templateName:custom_data->templateName",
+  "templateId:custom_data->templateId",
+  "price:custom_data->price",
+  "createdAt:custom_data->createdAt",
+  "updatedAt:custom_data->updatedAt",
+  "notes:custom_data->notes",
+  "note:custom_data->note"
+].join(",");
+
+function normalizeLightRow(row) {
+  if (!row) return row;
+  if (row.custom_data && typeof row.custom_data === "object") return row;
+  const custom_data = {};
+  const keys = [
+    "is_order",
+    "is_push_subscription",
+    "status",
+    "orderId",
+    "customerName",
+    "customerWhatsapp",
+    "generatedSlug",
+    "templateName",
+    "templateId",
+    "price",
+    "createdAt",
+    "updatedAt",
+    "notes",
+    "note"
+  ];
+  for (const k of keys) {
+    if (row[k] !== undefined && row[k] !== null) {
+      custom_data[k] = row[k];
+    }
+  }
+  return {
+    id: row.id,
+    slug: row.slug,
+    template_id: row.template_id,
+    sender_name: row.sender_name,
+    receiver_name: row.receiver_name,
+    is_active: row.is_active,
+    views_count: row.views_count,
+    created_at: row.created_at,
+    custom_data
+  };
+}
+
+function getLightCache() {
+  try {
+    const raw = localStorage.getItem(LIGHT_CACHE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return getStoredLinks();
+}
+
+function saveLightCache(rows) {
+  try {
+    localStorage.setItem(LIGHT_CACHE_KEY, JSON.stringify(rows));
+  } catch (e) {}
+}
 
 export function invalidatePlatformCache() {
   recordsCache = null;
@@ -151,12 +230,12 @@ async function fetchAllRecordsCached(force = false) {
       try {
         const { data, error } = await supabase
           .from("personalized_links")
-          .select("*")
+          .select(LIGHT_SELECT)
           .order("created_at", { ascending: false });
 
         if (!error && data) {
-          saveStoredLinks(data);
-          all = data;
+          all = data.map(normalizeLightRow);
+          saveLightCache(all);
         }
       } catch (err) {
         console.warn("Supabase fetch failed, falling back to local storage cache:", err);
@@ -164,7 +243,7 @@ async function fetchAllRecordsCached(force = false) {
     }
 
     if (all.length === 0) {
-      all = getStoredLinks();
+      all = getLightCache();
     }
 
     recordsCache = all;
@@ -333,16 +412,92 @@ export const platformApi = {
     }
   },
 
+  // --- Synchronous Instant Cache Helpers ---
+  getCachedLinksSync() {
+    const all = recordsCache || getLightCache();
+    return (all || [])
+      .filter(l => !l.custom_data?.is_order && !l.custom_data?.is_push_subscription)
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  },
+
+  getCachedOrdersSync() {
+    const all = recordsCache || getLightCache();
+    return (all || [])
+      .filter(l => Boolean(l.custom_data?.is_order) && !l.custom_data?.is_push_subscription)
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  },
+
+  // Fetch full record (including large photos / customization blobs) on-demand
+  async getRecordById(id) {
+    if (!id) return null;
+    if (isConfigured && supabase) {
+      try {
+        const { data, error } = await supabase
+          .from("personalized_links")
+          .select("*")
+          .eq("id", id)
+          .single();
+        if (!error && data) return data;
+      } catch (err) {}
+    }
+    const local = getStoredLinks().find(l => l.id === id || l.slug === id);
+    return local || null;
+  },
+
+  // Save Web Push subscription in Supabase so server webhooks can notify when app is closed
+  async savePushSubscription(subscription) {
+    if (!subscription || !subscription.endpoint) return false;
+    const subSlug = "push-sub-" + btoa(subscription.endpoint).replace(/[^a-zA-Z0-9]/g, "").slice(-20).toLowerCase();
+    if (isConfigured && supabase) {
+      try {
+        const { data: existing } = await supabase
+          .from("personalized_links")
+          .select("id")
+          .eq("slug", subSlug)
+          .maybeSingle();
+
+        if (existing && existing.id) {
+          await supabase
+            .from("personalized_links")
+            .update({
+              custom_data: { is_push_subscription: true, subscription, updatedAt: new Date().toISOString() },
+              is_active: false
+            })
+            .eq("id", existing.id);
+        } else {
+          await supabase
+            .from("personalized_links")
+            .insert([{
+              slug: subSlug,
+              template_id: "system-push",
+              sender_name: "Admin",
+              receiver_name: "PushDevice",
+              is_active: false,
+              custom_data: { is_push_subscription: true, subscription, createdAt: new Date().toISOString() }
+            }]);
+        }
+        return true;
+      } catch (err) {
+        console.warn("Failed to save push subscription:", err);
+      }
+    }
+    return false;
+  },
+
   // --- Admin Link Operations ---
   async listAllLinks(force = false) {
     const all = await fetchAllRecordsCached(force);
-    return all.filter(l => !l.custom_data?.is_order).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    return all
+      .filter(l => !l.custom_data?.is_order && !l.custom_data?.is_push_subscription)
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   },
 
   // --- Client Orders Management ---
   async listAllOrders(force = false) {
     const all = await fetchAllRecordsCached(force);
-    return all.filter(l => Boolean(l.custom_data?.is_order)).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    return all
+      .filter(l => Boolean(l.custom_data?.is_order) && !l.custom_data?.is_push_subscription)
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   },
 
   async updateOrderStatus(idOrSlug, newStatus) {

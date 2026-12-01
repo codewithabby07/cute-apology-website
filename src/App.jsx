@@ -73,10 +73,19 @@ function parseCurrentRoute() {
   return { type: "home" };
 }
 
+function getCachedLocalSession() {
+  try {
+    const raw = localStorage.getItem("cutiepage_admin_auth_session");
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 export default function App() {
   const [route, setRoute] = useState(() => parseCurrentRoute());
-  const [session, setSession] = useState(null);
-  const [sessionChecking, setSessionChecking] = useState(true);
+  const [session, setSession] = useState(() => getCachedLocalSession());
+  const [sessionChecking, setSessionChecking] = useState(() => !getCachedLocalSession());
 
   // Monitor URL route changes
   useEffect(() => {
