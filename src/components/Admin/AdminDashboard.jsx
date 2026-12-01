@@ -200,7 +200,7 @@ function AudioUploadField({ label, value, onChange, required = false }) {
   const fileInputRef = useRef(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const handleFileChange = (e) => {
+  const handleFileChange = async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     setIsProcessing(true);
