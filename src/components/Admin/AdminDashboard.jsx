@@ -2070,6 +2070,11 @@ export default function AdminDashboard({ session, onLogout }) {
                           >
                             {leadInfo.label}
                           </span>
+                          {custom.vipPack && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                              💎 VIP PACK
+                            </span>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -3032,97 +3037,104 @@ export default function AdminDashboard({ session, onLogout }) {
                   ))}
                 </div>
 
-                {/* Voice Note / Audio Message (Option 1) */}
-                <div className="p-4 rounded-2xl bg-white border border-pink-100 shadow-2xs space-y-2">
-                  <AudioUploadField
-                    label="Voice Note / Audio Message (Optional)"
-                    value={dynamicFormData.voiceNote || ""}
-                    onChange={(val) => handleDynamicFieldChange("voiceNote", val)}
-                  />
-                </div>
+                {/* Clean Collapsible VIP Pack Add-ons & Advanced Options */}
+                <details className="rounded-2xl bg-white border border-gray-200 p-4 space-y-4">
+                  <summary className="cursor-pointer list-none flex items-center justify-between text-xs font-bold text-gray-800 select-none">
+                    <span className="flex items-center gap-2">
+                      <span>💎 VIP Pack Add-ons & Advanced Options</span>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                        Music • Theme • Midnight Unlock
+                      </span>
+                    </span>
+                    <ChevronDown className="w-4 h-4 text-gray-400" />
+                  </summary>
 
-                {/* Per-Link Color Theme & Font Preset (#13) */}
-                <div className="p-4 rounded-2xl bg-white border border-gray-200 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold text-gray-800 flex items-center gap-1.5 uppercase tracking-wider">
-                      <Palette className="w-3.5 h-3.5 text-[#d84b5a]" /> Custom Color & Font Theme
-                    </label>
-                    <span className="text-[10px] text-gray-400 font-medium">Per-Link Vibe</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {LINK_COLOR_THEMES.map((t) => {
-                      const active = (dynamicFormData.themePreset || "default") === t.id;
-                      return (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => handleDynamicFieldChange("themePreset", t.id)}
-                          className={`px-2.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border transition cursor-pointer ${
-                            active
-                              ? "border-gray-900 bg-gray-900 text-white shadow-xs"
-                              : "border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100"
-                          }`}
-                        >
-                          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: t.dot }} />
-                          <span>{t.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <select
-                    value={dynamicFormData.fontPreset || "default"}
-                    onChange={(e) => handleDynamicFieldChange("fontPreset", e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
-                  >
-                    {LINK_FONT_PRESETS.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        Font: {f.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                  <div className="pt-3 border-t border-gray-100 space-y-4">
+                    {/* Voice Note / Audio Message */}
+                    <AudioUploadField
+                      label="Voice Note / Audio Message (Optional)"
+                      value={dynamicFormData.voiceNote || ""}
+                      onChange={(val) => handleDynamicFieldChange("voiceNote", val)}
+                    />
 
-                {/* Scheduled Midnight Unlock (#2) */}
-                <div className="p-4 rounded-2xl bg-white border border-gray-200 space-y-2.5">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <label className="block text-xs font-bold text-gray-800 flex items-center gap-1.5 uppercase tracking-wider">
-                      <Clock className="w-3.5 h-3.5 text-[#d84b5a]" /> Scheduled Unlock (Optional)
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const d = new Date();
-                          d.setDate(d.getDate() + 1);
-                          d.setHours(0, 0, 0, 0);
-                          const localIso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-                          handleDynamicFieldChange("unlockAt", localIso);
-                        }}
-                        className="px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-[#9E1030] text-[10px] font-bold cursor-pointer transition"
+                    {/* Per-Link Color Theme & Font Preset */}
+                    <div className="space-y-2.5">
+                      <label className="block text-xs font-bold text-gray-800 flex items-center gap-1.5 uppercase tracking-wider">
+                        <Palette className="w-3.5 h-3.5 text-[#d84b5a]" /> Custom Color & Font Theme
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {LINK_COLOR_THEMES.map((t) => {
+                          const active = (dynamicFormData.themePreset || "default") === t.id;
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => handleDynamicFieldChange("themePreset", t.id)}
+                              className={`px-2.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border transition cursor-pointer ${
+                                active
+                                  ? "border-gray-900 bg-gray-900 text-white shadow-xs"
+                                  : "border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100"
+                              }`}
+                            >
+                              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: t.dot }} />
+                              <span>{t.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <select
+                        value={dynamicFormData.fontPreset || "default"}
+                        onChange={(e) => handleDynamicFieldChange("fontPreset", e.target.value)}
+                        className="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
                       >
-                        🌙 Tonight 12:00 AM
-                      </button>
-                      {dynamicFormData.unlockAt && (
-                        <button
-                          type="button"
-                          onClick={() => handleDynamicFieldChange("unlockAt", "")}
-                          className="px-2 py-1 rounded-full bg-gray-100 text-gray-600 text-[10px] font-semibold cursor-pointer"
-                        >
-                          Clear
-                        </button>
-                      )}
+                        {LINK_FONT_PRESETS.map((f) => (
+                          <option key={f.id} value={f.id}>
+                            Font: {f.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Scheduled Midnight Unlock */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <label className="block text-xs font-bold text-gray-800 flex items-center gap-1.5 uppercase tracking-wider">
+                          <Clock className="w-3.5 h-3.5 text-[#d84b5a]" /> Scheduled Unlock (Optional)
+                        </label>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const d = new Date();
+                              d.setDate(d.getDate() + 1);
+                              d.setHours(0, 0, 0, 0);
+                              const localIso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+                              handleDynamicFieldChange("unlockAt", localIso);
+                            }}
+                            className="px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-[#9E1030] text-[10px] font-bold cursor-pointer transition"
+                          >
+                            🌙 Tonight 12:00 AM
+                          </button>
+                          {dynamicFormData.unlockAt && (
+                            <button
+                              type="button"
+                              onClick={() => handleDynamicFieldChange("unlockAt", "")}
+                              className="px-2 py-1 rounded-full bg-gray-100 text-gray-600 text-[10px] font-semibold cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <input
+                        type="datetime-local"
+                        value={dynamicFormData.unlockAt || ""}
+                        onChange={(e) => handleDynamicFieldChange("unlockAt", e.target.value)}
+                        className="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
+                      />
                     </div>
                   </div>
-                  <input
-                    type="datetime-local"
-                    value={dynamicFormData.unlockAt || ""}
-                    onChange={(e) => handleDynamicFieldChange("unlockAt", e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#EE95BB]"
-                  />
-                  <p className="text-[11px] text-gray-400">
-                    Leave blank to unlock immediately. Set a time to show a live countdown lock screen until unlock!
-                  </p>
-                </div>
+                </details>
 
                 {/* Custom Domain / Editable Prefix (Option 6: No domain purchase needed) */}
                 <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-3">

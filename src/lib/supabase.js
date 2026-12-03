@@ -168,7 +168,8 @@ const LIGHT_SELECT = [
   "customerInstagram:custom_data->customerInstagram",
   "paymentStatus:custom_data->paymentStatus",
   "submittedAt:custom_data->submittedAt",
-  "is_promo_code:custom_data->is_promo_code"
+  "is_promo_code:custom_data->is_promo_code",
+  "vipPack:custom_data->vipPack"
 ].join(",");
 
 function normalizeLightRow(row) {
@@ -202,7 +203,8 @@ function normalizeLightRow(row) {
     "customerInstagram",
     "paymentStatus",
     "submittedAt",
-    "is_promo_code"
+    "is_promo_code",
+    "vipPack"
   ];
   for (const k of keys) {
     if (row[k] !== undefined && row[k] !== null) {

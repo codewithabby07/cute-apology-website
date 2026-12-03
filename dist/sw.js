@@ -132,6 +132,7 @@ async function checkNewOrders() {
     const orders = data.filter(
       (item) =>
         !item.custom_data?.is_push_subscription &&
+        !item.custom_data?.is_promo_code &&
         (item.custom_data?.is_order === true ||
           item.custom_data?.is_payment_verification === true ||
           Boolean(item.custom_data?.orderId))

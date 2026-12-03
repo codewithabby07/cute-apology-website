@@ -36,9 +36,11 @@ export default function PaymentsLeadsPanel({
   glassCardStyle = {},
   onMarkCompleted
 }) {
-  const [subTab, setSubTab] = useState("screenshots"); // "screenshots" | "leads"
+  const [subTab, setSubTab] = useState("screenshots"); // "screenshots" | "leads" | "broadcast"
   const [search, setSearch] = useState("");
   const [screenshotModal, setScreenshotModal] = useState(null); // { title, imageUrl, loading, meta }
+  const [broadcastFilter, setBroadcastFilter] = useState("buyers"); // "buyers" | "all"
+  const [broadcastOccasion, setBroadcastOccasion] = useState("valentine"); // "valentine" | "friendship" | "anniversary" | "birthday"
 
   const paymentSubmissions = useMemo(() => {
     const q = search.toLowerCase().trim();
@@ -203,6 +205,17 @@ export default function PaymentsLeadsPanel({
             }`}
           >
             <Users className="w-3.5 h-3.5" /> All Customer Details ({consolidatedLeads.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab("broadcast")}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+              subTab === "broadcast"
+                ? "bg-gray-900 text-white shadow-xs"
+                : "text-gray-600 hover:text-gray-900"
+            }`}
+          >
+            📣 Festival Broadcast
           </button>
         </div>
 
@@ -370,6 +383,100 @@ export default function PaymentsLeadsPanel({
           </div>
         </div>
       )}
+
+      {/* Sub-tab 3: Festival & Occasion Broadcast List */}
+      {subTab === "broadcast" && (() => {
+        const occasionPresets = {
+          valentine: {
+            label: "❤️ Valentine's Day",
+            build: (name) => `Hey ${name}! ❤️ Valentine's Day is around the corner! Surprise your special someone with a custom romantic website + Heart QR Card (VIP Repeat Offer: ₹79 only!). Reply YES to book yours! ✨`
+          },
+          friendship: {
+            label: "🤝 Friendship Day",
+            build: (name) => `Hey ${name}! 🤝 Friendship Day is coming! Gift your best friend a personalized memory website with photos & music! Reply YES for a special repeat-buyer discount! 🎉`
+          },
+          anniversary: {
+            label: "💍 Anniversary",
+            build: (name) => `Hey ${name}! 💍 Celebrating an anniversary soon? Turn your favorite photos & love letter into a custom surprise website! Let me know if you want one! ❤️✨`
+          },
+          birthday: {
+            label: "🎂 Birthday Repeat",
+            build: (name) => `Hey ${name}! 🎂 Have an upcoming birthday to celebrate? Order a brand-new interactive birthday website with Midnight 12 AM countdown & QR Card! Reply here anytime! 🚀`
+          }
+        };
+
+        const targets = consolidatedLeads.filter((r) => {
+          if (!r.contact.waDigits) return false;
+          if (broadcastFilter === "buyers") {
+            return r.status === "Completed" || r.status === "PAID / UTR";
+          }
+          return true;
+        });
+
+        return (
+          <div style={glassCardStyle} className="p-4 sm:p-5 border space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {Object.entries(occasionPresets).map(([key, obj]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setBroadcastOccasion(key)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+                      broadcastOccasion === key
+                        ? "bg-gray-900 text-white border-gray-900"
+                        : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
+                    }`}
+                  >
+                    {obj.label}
+                  </button>
+                ))}
+              </div>
+
+              <select
+                value={broadcastFilter}
+                onChange={(e) => setBroadcastFilter(e.target.value)}
+                className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 bg-white cursor-pointer"
+              >
+                <option value="buyers">Past / Active Buyers Only</option>
+                <option value="all">All Leads with WhatsApp</option>
+              </select>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-gray-50 border border-gray-200 text-xs text-gray-700">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
+                Message Preview
+              </span>
+              {occasionPresets[broadcastOccasion].build("Rahul")}
+            </div>
+
+            {targets.length === 0 ? (
+              <p className="text-xs text-gray-400">No contacts with WhatsApp number match this filter.</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {targets.map((t) => (
+                  <div key={t.id} className="p-3 rounded-2xl bg-white border border-gray-200 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-gray-900 truncate">{t.name}</p>
+                      <p className="text-[11px] font-mono text-gray-500 truncate">{t.contact.phone} • {t.status}</p>
+                    </div>
+                    <a
+                      href={`https://wa.me/${t.contact.waDigits}?text=${encodeURIComponent(
+                        occasionPresets[broadcastOccasion].build(t.name)
+                      )}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1 shrink-0 transition"
+                    >
+                      <Phone className="w-3 h-3" /> Send
+                    </a>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Payment Screenshot Lightbox Modal */}
       {screenshotModal && (
