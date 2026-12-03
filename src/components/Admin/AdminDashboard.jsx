@@ -6,6 +6,7 @@ import { templateThumbnails } from "../../templateThumbnails.js";
 import QrCardModal from "./QrCardModal.jsx";
 import OrderReceiptModal from "./OrderReceiptModal.jsx";
 import AnalyticsPanel from "./AnalyticsPanel.jsx";
+import PaymentsLeadsPanel from "./PaymentsLeadsPanel.jsx";
 import { LINK_COLOR_THEMES, LINK_FONT_PRESETS } from "../../lib/linkThemes.js";
 import { uploadImageSmart, uploadAudioSmart, checkStorageCdnStatus } from "../../lib/mediaStorage.js";
 import { computeLeadPriority, buildFollowUpMessage } from "../../lib/leadIntelligence.js";
@@ -61,7 +62,8 @@ import {
   Menu,
   BarChart3,
   Settings,
-  Database
+  Database,
+  CreditCard
 } from "lucide-react";
 
 /**
@@ -1215,6 +1217,8 @@ export default function AdminDashboard({ session, onLogout }) {
             >
               {activeTab === "analytics"
                 ? "Analytics & Export"
+                : activeTab === "payments"
+                ? "Payments & Leads CRM"
                 : activeTab === "settings"
                 ? "System & CDN"
                 : activeTab === "create"
@@ -1332,6 +1336,7 @@ export default function AdminDashboard({ session, onLogout }) {
               <nav className="space-y-1.5">
                 {[
                   { id: "orders", label: "Client Orders", icon: Inbox, badge: metrics.pendingOrders > 0 ? `${metrics.pendingOrders} New` : `${orders.length}` },
+                  { id: "payments", label: "UPI Screenshots & Leads", icon: CreditCard },
                   { id: "links", label: "Manage Links", icon: LinkIcon, badge: `${links.length}` },
                   { id: "create", label: "Create New Link", icon: Plus },
                   { id: "templates", label: "Templates Gallery", icon: Layers, badge: `${templates.length}` },
@@ -3353,6 +3358,18 @@ export default function AdminDashboard({ session, onLogout }) {
               ))}
             </div>
           </div>
+        )}
+
+        {/* ============================================================================== */}
+        {/* TAB 4B: UPI PAYMENT SCREENSHOTS & CUSTOMER LEADS CRM                           */}
+        {/* ============================================================================== */}
+        {activeTab === "payments" && (
+          <PaymentsLeadsPanel
+            orders={orders}
+            darkMode={darkMode}
+            glassCardStyle={glassCardStyle}
+            onMarkCompleted={handleToggleOrderStatus}
+          />
         )}
 
         {/* ============================================================================== */}

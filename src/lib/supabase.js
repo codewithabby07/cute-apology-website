@@ -165,7 +165,9 @@ const LIGHT_SELECT = [
   "utrNumber:custom_data->utrNumber",
   "customerPhone:custom_data->customerPhone",
   "customerEmail:custom_data->customerEmail",
-  "customerInstagram:custom_data->customerInstagram"
+  "customerInstagram:custom_data->customerInstagram",
+  "paymentStatus:custom_data->paymentStatus",
+  "submittedAt:custom_data->submittedAt"
 ].join(",");
 
 function normalizeLightRow(row) {
@@ -196,7 +198,9 @@ function normalizeLightRow(row) {
     "utrNumber",
     "customerPhone",
     "customerEmail",
-    "customerInstagram"
+    "customerInstagram",
+    "paymentStatus",
+    "submittedAt"
   ];
   for (const k of keys) {
     if (row[k] !== undefined && row[k] !== null) {
