@@ -163,7 +163,9 @@ const LIGHT_SELECT = [
   "is_payment_verification:custom_data->is_payment_verification",
   "amountPaid:custom_data->amountPaid",
   "utrNumber:custom_data->utrNumber",
-  "customerPhone:custom_data->customerPhone"
+  "customerPhone:custom_data->customerPhone",
+  "customerEmail:custom_data->customerEmail",
+  "customerInstagram:custom_data->customerInstagram"
 ].join(",");
 
 function normalizeLightRow(row) {
@@ -192,7 +194,9 @@ function normalizeLightRow(row) {
     "is_payment_verification",
     "amountPaid",
     "utrNumber",
-    "customerPhone"
+    "customerPhone",
+    "customerEmail",
+    "customerInstagram"
   ];
   for (const k of keys) {
     if (row[k] !== undefined && row[k] !== null) {

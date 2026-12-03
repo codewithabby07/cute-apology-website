@@ -155,16 +155,17 @@ async function checkNewOrders() {
       );
 
       if (!adminFocused) {
-        // Show OS-level notification even when app is closed
-        await self.registration.showNotification(`🔔 New Order! #${ordId}`, {
-          body: `${cName} ordered "${tName}" for ${rName}! Tap to open admin. 🚀`,
+        // Show clean WhatsApp/iOS-style notification
+        await self.registration.showNotification(`New Order • #${ordId}`, {
+          body: `${cName} ordered ${tName} for ${rName}`,
           icon: '/icon-192.png',
           badge: '/icon-192.png',
-          vibrate: [300, 100, 300, 100, 500],
+          vibrate: [200, 80, 200],
           requireInteraction: true,
           silent: false,
           tag: `order-${topOrder.id}`,
           renotify: true,
+          actions: [{ action: 'open', title: 'View Order' }],
           data: { url: '/admin', orderId: ordId, orderDbId: topOrder.id }
         });
       }
@@ -214,16 +215,17 @@ self.addEventListener('push', (event) => {
     data = { title: '🔔 New Order!', body: event.data?.text() || '' };
   }
 
-  const title = data.title || '🔔 CodeWithAbby — New Order!';
+  const title = data.title || 'New Order';
   const options = {
-    body: data.body || 'A new personalized website order has been placed!',
+    body: data.body || 'You have a new personalized website order.',
     icon: '/icon-192.png',
     badge: '/icon-192.png',
-    vibrate: [300, 100, 300, 100, 500],
+    vibrate: [200, 80, 200],
     requireInteraction: true,
     silent: false,
     renotify: true,
     tag: data.tag || `push-order-${Date.now()}`,
+    actions: [{ action: 'open', title: 'View Order' }],
     data: { url: data.url || '/admin' }
   };
 

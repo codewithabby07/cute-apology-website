@@ -8,6 +8,7 @@ import OrderReceiptModal from "./OrderReceiptModal.jsx";
 import AnalyticsPanel from "./AnalyticsPanel.jsx";
 import { LINK_COLOR_THEMES, LINK_FONT_PRESETS } from "../../lib/linkThemes.js";
 import { uploadImageSmart, uploadAudioSmart, checkStorageCdnStatus } from "../../lib/mediaStorage.js";
+import { computeLeadPriority, buildFollowUpMessage } from "../../lib/leadIntelligence.js";
 import {
   Link as LinkIcon,
   Copy,
@@ -390,6 +391,7 @@ export default function AdminDashboard({ session, onLogout }) {
   const [orders, setOrders] = useState(() => platformApi.getCachedOrdersSync());
   const [ordersLoading, setOrdersLoading] = useState(() => platformApi.getCachedOrdersSync().length === 0);
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
+  const [orderSortMode, setOrderSortMode] = useState("latest"); // "latest" | "priority"
   const [orderSearchQuery, setOrderSearchQuery] = useState("");
   const [selectedPhotoModal, setSelectedPhotoModal] = useState(null);
   const [expandedOrderIds, setExpandedOrderIds] = useState(new Set());
@@ -876,10 +878,10 @@ export default function AdminDashboard({ session, onLogout }) {
     };
   }, [templates, links, orders]);
 
-  // Filtered client orders
+  // Filtered & optionally Priority-Sorted client orders
   const filteredOrders = useMemo(() => {
     const q = orderSearchQuery.toLowerCase().trim();
-    return orders.filter((ord) => {
+    const list = orders.filter((ord) => {
       const custom = ord.custom_data || {};
       const status = custom.status || "pending";
       const matchStatus =
@@ -899,7 +901,11 @@ export default function AdminDashboard({ session, onLogout }) {
         tplName.includes(q)
       );
     });
-  }, [orders, orderStatusFilter, orderSearchQuery]);
+    if (orderSortMode === "priority") {
+      return [...list].sort((a, b) => computeLeadPriority(b).score - computeLeadPriority(a).score);
+    }
+    return list;
+  }, [orders, orderStatusFilter, orderSearchQuery, orderSortMode]);
 
   // Filter links for ONLY the currently selected template tab
   const currentTemplateLinks = useMemo(() => {
@@ -1748,6 +1754,25 @@ export default function AdminDashboard({ session, onLogout }) {
                   </option>
                 </select>
 
+                {/* Priority Sort Toggle */}
+                <button
+                  type="button"
+                  onClick={() => setOrderSortMode((m) => (m === "latest" ? "priority" : "latest"))}
+                  style={
+                    orderSortMode === "priority"
+                      ? primaryGlowBtnStyle
+                      : {
+                          backgroundColor: darkMode ? "rgba(255, 255, 255, 0.75)" : "rgba(0,0,0,0.035)",
+                          borderColor: darkMode ? "rgba(255, 255, 255, 0.9)" : "rgba(0,0,0,0.06)",
+                          color: darkMode ? "#17243A" : "#374151"
+                        }
+                  }
+                  className="text-xs border rounded-full px-3 py-1.5 font-semibold cursor-pointer transition"
+                  title="Sort orders by Lead Priority Score (Paid > Hot Lead > Follow Up > No Contact)"
+                >
+                  {orderSortMode === "priority" ? "🔥 Priority Sort" : "🕒 Latest First"}
+                </button>
+
                 <button
                   type="button"
                   onClick={() => {
@@ -1864,6 +1889,8 @@ export default function AdminDashboard({ session, onLogout }) {
                   const receiverName = ord.receiver_name || custom.receiverName || "Recipient";
                   const liveUrl = generatedSlug ? `${window.location.origin}/p/${generatedSlug}` : null;
                   const voiceNote = customization.voiceNote || custom.voiceNoteUrl || custom.voiceNote || customization.audio;
+                  const leadInfo = computeLeadPriority(ord);
+                  const contact = leadInfo.contact;
 
                   // --------------------------------------------------------------------------
                   // 1. COMPACT VIEW (FOR COMPLETED ORDERS - DEFAULT COLLAPSED)
@@ -2020,6 +2047,19 @@ export default function AdminDashboard({ session, onLogout }) {
                           >
                             {tpl.category}
                           </span>
+                          <span
+                            className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+                              leadInfo.tone === "emerald"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : leadInfo.tone === "orange"
+                                ? "bg-orange-50 text-orange-700 border-orange-200"
+                                : leadInfo.tone === "amber"
+                                ? "bg-amber-50 text-amber-700 border-amber-200"
+                                : "bg-gray-100 text-gray-500 border-gray-200"
+                            }`}
+                          >
+                            {leadInfo.label}
+                          </span>
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -2100,18 +2140,45 @@ export default function AdminDashboard({ session, onLogout }) {
                               {custom.price || "₹99"}
                             </span>
                           </div>
-                          {custom.customerPhone && (
-                            <a
-                              href={`https://wa.me/${custom.customerPhone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
-                                `Hey ${customerName}! 👋 I received your order #${orderId} on CodeWithAbby. I'm now working on your personalized surprise website! 🚀\n\nI'll send you the link once it's ready. Stay tuned! ✨`
-                              )}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="px-3 py-1 rounded-full bg-emerald-600 text-white font-semibold hover:bg-emerald-700 flex items-center gap-1 transition text-[11px] active:scale-95"
-                            >
-                              <Phone className="w-3 h-3" /> WhatsApp
-                            </a>
-                          )}
+                          <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                            {contact.waDigits && (
+                              <a
+                                href={`https://wa.me/${contact.waDigits}?text=${encodeURIComponent(
+                                  buildFollowUpMessage(ord, leadInfo.label === "FOLLOW UP" ? "discount" : "nudge")
+                                )}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-2.5 py-1 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold flex items-center gap-1 transition"
+                                title={`Follow up with ${contact.phone} on WhatsApp`}
+                              >
+                                <Phone className="w-3 h-3" /> Follow Up
+                              </a>
+                            )}
+                            {contact.email && (
+                              <a
+                                href={`mailto:${contact.email}?subject=${encodeURIComponent(`Your CodeWithAbby Order #${orderId}`)}&body=${encodeURIComponent(buildFollowUpMessage(ord, "nudge"))}`}
+                                className="px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-bold transition"
+                                title={contact.email}
+                              >
+                                📧 Email
+                              </a>
+                            )}
+                            {contact.instagram && (
+                              <a
+                                href={`https://instagram.com/${contact.instagram}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-2.5 py-1 rounded-full bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 text-[10px] font-bold transition"
+                              >
+                                @{contact.instagram}
+                              </a>
+                            )}
+                            {!contact.hasAnyContact && (
+                              <span className="text-[10px] text-gray-400 italic">
+                                No contact captured
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
