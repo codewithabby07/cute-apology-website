@@ -7,6 +7,7 @@ import QrCardModal from "./QrCardModal.jsx";
 import OrderReceiptModal from "./OrderReceiptModal.jsx";
 import AnalyticsPanel from "./AnalyticsPanel.jsx";
 import PaymentsLeadsPanel from "./PaymentsLeadsPanel.jsx";
+import ReferralCodesPanel from "./ReferralCodesPanel.jsx";
 import { LINK_COLOR_THEMES, LINK_FONT_PRESETS } from "../../lib/linkThemes.js";
 import { uploadImageSmart, uploadAudioSmart, checkStorageCdnStatus } from "../../lib/mediaStorage.js";
 import { computeLeadPriority, buildFollowUpMessage } from "../../lib/leadIntelligence.js";
@@ -63,7 +64,8 @@ import {
   BarChart3,
   Settings,
   Database,
-  CreditCard
+  CreditCard,
+  Ticket
 } from "lucide-react";
 
 /**
@@ -1219,6 +1221,8 @@ export default function AdminDashboard({ session, onLogout }) {
                 ? "Analytics & Export"
                 : activeTab === "payments"
                 ? "Payments & Leads CRM"
+                : activeTab === "referrals"
+                ? "Referral & Promo Codes"
                 : activeTab === "settings"
                 ? "System & CDN"
                 : activeTab === "create"
@@ -1337,6 +1341,7 @@ export default function AdminDashboard({ session, onLogout }) {
                 {[
                   { id: "orders", label: "Client Orders", icon: Inbox, badge: metrics.pendingOrders > 0 ? `${metrics.pendingOrders} New` : `${orders.length}` },
                   { id: "payments", label: "UPI Screenshots & Leads", icon: CreditCard },
+                  { id: "referrals", label: "Referral & Promo Codes", icon: Ticket },
                   { id: "links", label: "Manage Links", icon: LinkIcon, badge: `${links.length}` },
                   { id: "create", label: "Create New Link", icon: Plus },
                   { id: "templates", label: "Templates Gallery", icon: Layers, badge: `${templates.length}` },
@@ -3369,6 +3374,17 @@ export default function AdminDashboard({ session, onLogout }) {
             darkMode={darkMode}
             glassCardStyle={glassCardStyle}
             onMarkCompleted={handleToggleOrderStatus}
+          />
+        )}
+
+        {/* ============================================================================== */}
+        {/* TAB 4C: REFERRAL & PROMO CODE MANAGER                                          */}
+        {/* ============================================================================== */}
+        {activeTab === "referrals" && (
+          <ReferralCodesPanel
+            darkMode={darkMode}
+            glassCardStyle={glassCardStyle}
+            primaryGlowBtnStyle={primaryGlowBtnStyle}
           />
         )}
 

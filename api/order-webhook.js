@@ -34,6 +34,7 @@ module.exports = async function handler(req, res) {
 
     const isOrder = Boolean(
       !custom.is_push_subscription &&
+      !custom.is_promo_code &&
       (custom.is_order || custom.is_payment_verification || custom.orderId)
     );
     if (!isOrder) {

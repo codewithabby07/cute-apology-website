@@ -167,7 +167,8 @@ const LIGHT_SELECT = [
   "customerEmail:custom_data->customerEmail",
   "customerInstagram:custom_data->customerInstagram",
   "paymentStatus:custom_data->paymentStatus",
-  "submittedAt:custom_data->submittedAt"
+  "submittedAt:custom_data->submittedAt",
+  "is_promo_code:custom_data->is_promo_code"
 ].join(",");
 
 function normalizeLightRow(row) {
@@ -200,7 +201,8 @@ function normalizeLightRow(row) {
     "customerEmail",
     "customerInstagram",
     "paymentStatus",
-    "submittedAt"
+    "submittedAt",
+    "is_promo_code"
   ];
   for (const k of keys) {
     if (row[k] !== undefined && row[k] !== null) {
@@ -459,14 +461,14 @@ export const platformApi = {
   getCachedLinksSync() {
     const all = recordsCache || getLightCache();
     return (all || [])
-      .filter(l => !l.custom_data?.is_order && !l.custom_data?.is_payment_verification && !l.custom_data?.is_push_subscription && !l.slug?.startsWith("pay-ord-"))
+      .filter(l => !l.custom_data?.is_order && !l.custom_data?.is_payment_verification && !l.custom_data?.is_push_subscription && !l.custom_data?.is_promo_code && !l.slug?.startsWith("pay-ord-"))
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   },
 
   getCachedOrdersSync() {
     const all = recordsCache || getLightCache();
     return (all || [])
-      .filter(l => (Boolean(l.custom_data?.is_order) || Boolean(l.custom_data?.is_payment_verification) || l.slug?.startsWith("order-") || l.slug?.startsWith("pay-ord-")) && !l.custom_data?.is_push_subscription)
+      .filter(l => (Boolean(l.custom_data?.is_order) || Boolean(l.custom_data?.is_payment_verification) || l.slug?.startsWith("order-") || l.slug?.startsWith("pay-ord-")) && !l.custom_data?.is_push_subscription && !l.custom_data?.is_promo_code)
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   },
 
@@ -527,11 +529,62 @@ export const platformApi = {
     return false;
   },
 
+  // --- Referral & Promo Code Operations ---
+  async listPromoCodes() {
+    if (isConfigured && supabase) {
+      try {
+        const { data, error } = await supabase
+          .from("personalized_links")
+          .select("*")
+          .eq("template_id", "system-promo")
+          .order("created_at", { ascending: false });
+        if (!error && data) return data;
+      } catch (e) {}
+    }
+    return [];
+  },
+
+  async createPromoCode({ code, discountAmount, maxUses, ownerName, notes }) {
+    const cleanCode = String(code || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    if (!cleanCode) throw new Error("Referral code is required.");
+    const slug = `promo-${cleanCode.toLowerCase()}`;
+    const customData = {
+      is_promo_code: true,
+      code: cleanCode,
+      discountAmount: Number(discountAmount) || 20,
+      maxUses: Number(maxUses) || 0, // 0 = unlimited
+      usedCount: 0,
+      ownerName: (ownerName || "Admin").trim(),
+      notes: (notes || "").trim(),
+      usages: []
+    };
+    if (isConfigured && supabase) {
+      const { data, error } = await supabase
+        .from("personalized_links")
+        .insert([{
+          slug,
+          template_id: "system-promo",
+          sender_name: customData.ownerName,
+          receiver_name: cleanCode,
+          is_active: true,
+          custom_data: customData
+        }])
+        .select()
+        .single();
+      if (error) {
+        if (error.code === "23505") throw new Error(`Code "${cleanCode}" already exists!`);
+        throw new Error(error.message || "Failed to create code.");
+      }
+      return data;
+    }
+    throw new Error("Supabase not configured.");
+  },
+
   // --- Admin Link Operations ---
   async listAllLinks(force = false) {
     const all = await fetchAllRecordsCached(force);
     return all
-      .filter(l => !l.custom_data?.is_order && !l.custom_data?.is_payment_verification && !l.custom_data?.is_push_subscription && !l.slug?.startsWith("pay-ord-"))
+      .filter(l => !l.custom_data?.is_order && !l.custom_data?.is_payment_verification && !l.custom_data?.is_push_subscription && !l.custom_data?.is_promo_code && !l.slug?.startsWith("pay-ord-"))
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   },
 
@@ -539,7 +592,7 @@ export const platformApi = {
   async listAllOrders(force = false) {
     const all = await fetchAllRecordsCached(force);
     return all
-      .filter(l => (Boolean(l.custom_data?.is_order) || Boolean(l.custom_data?.is_payment_verification) || l.slug?.startsWith("order-") || l.slug?.startsWith("pay-ord-")) && !l.custom_data?.is_push_subscription)
+      .filter(l => (Boolean(l.custom_data?.is_order) || Boolean(l.custom_data?.is_payment_verification) || l.slug?.startsWith("order-") || l.slug?.startsWith("pay-ord-")) && !l.custom_data?.is_push_subscription && !l.custom_data?.is_promo_code)
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   },
 
